@@ -275,8 +275,8 @@ foreach (($interfaces ?? []) as $i) {
 
   <!-- Traffic / Hit Counters -->
   <td data-label="Traffic" style="font-family:var(--font-mono); font-size:0.75rem; color:var(--text-secondary); white-space:nowrap;">
-    <div><strong style="color:var(--text-primary);"><?= $hitStr ?></strong> pkts</div>
-    <div style="font-size:0.68rem; color:var(--text-muted);"><?= $byteStr ?></div>
+    <div><strong style="color:var(--text-primary);" data-live-pkts="<?= esc($rule['id']) ?>"><?= $hitStr ?></strong> pkts</div>
+    <div style="font-size:0.68rem; color:var(--text-muted);" data-live-bytes="<?= esc($rule['id']) ?>"><?= $byteStr ?></div>
   </td>
 
   <!-- Status Toggle -->

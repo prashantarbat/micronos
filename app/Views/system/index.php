@@ -574,8 +574,16 @@ if (!function_exists('stickyColor')) {
           <label class="form-label" for="metrics_token">Prometheus Scrape Bearer Token</label>
           <div style="display:flex; gap:8px;">
             <input type="text" id="metrics_token" name="metrics_token" class="form-control" style="font-family:var(--font-mono); font-size:0.82rem;" value="<?= esc($metricsToken) ?>" placeholder="Click Generate to create a 32-byte token">
-            <button type="button" class="btn btn-secondary btn-sm" onclick="(function(){var a=new Uint8Array(24);crypto.getRandomValues(a);document.getElementById('metrics_token').value=Array.from(a,b=>b.toString(16).padStart(2,'0')).join('');})();">Generate</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="(function(){var a=new Uint8Array(24);crypto.getRandomValues(a);var t=Array.from(a,b=>b.toString(16).padStart(2,'0')).join('');document.getElementById('metrics_token').value=t;var pre=document.getElementById('promSnippet');if(pre){pre.textContent=pre.textContent.replace(/credentials: .*/,'credentials: \''+t+'\'');}})();">Generate</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="navigator.clipboard&&navigator.clipboard.writeText(document.getElementById('promSnippet').textContent);">Copy YAML</button>
           </div>
+          <pre id="promSnippet" style="margin-top:10px; padding:10px 12px; border-radius:8px; background:var(--color-surface-3); border:1px solid var(--color-border); font-family:var(--font-mono); font-size:0.74rem; color:var(--text-secondary); overflow-x:auto;">scrape_configs:
+  - job_name: 'micronos'
+    metrics_path: '/metrics'
+    authorization:
+      credentials: '<?= esc($metricsToken !== '' ? $metricsToken : '<generate-and-save-token>') ?>'
+    static_configs:
+      - targets: ['<?= esc((string) sv('hostname', $settings, '10.10.10.10')) ?>:80']</pre>
         </div>
       </div>
     </div>

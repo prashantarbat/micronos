@@ -741,6 +741,12 @@ input:checked + .mno-slider:before {
         </svg>
         nftables.conf
       </a>
+      <button type="button" id="btnRefreshFwCounters" class="btn btn-ghost btn-sm" title="Fetch live nftables packet & byte hit counts" onclick="refreshFirewallCounters(true)">
+        <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+        </svg>
+        Live Hits
+      </button>
     <?php endif; ?>
   </div>
 </div>
@@ -2550,6 +2556,41 @@ function closeImportModal() {
   const modal = document.getElementById('csvImportModal');
   if (modal) modal.classList.remove('active');
 }
+
+// Live nftables per-rule packet & byte hit counters
+function formatFwHits(n) {
+  n = Number(n || 0);
+  return n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(n);
+}
+function formatFwBytes(b) {
+  b = Number(b || 0);
+  if (b >= 1073741824) return (b / 1073741824).toFixed(1) + ' GB';
+  if (b >= 1048576) return (b / 1048576).toFixed(1) + ' MB';
+  if (b >= 1024) return (b / 1024).toFixed(1) + ' KB';
+  return b + ' B';
+}
+async function refreshFirewallCounters(manual = false) {
+  const btn = document.getElementById('btnRefreshFwCounters');
+  if (manual && btn) btn.disabled = true;
+  try {
+    const res = await fetch('<?= base_url('firewall/rules/counters') ?>', { credentials: 'same-origin' });
+    if (!res.ok) return;
+    const data = await res.json();
+    const map = (data && data.by_comment) ? data.by_comment : {};
+    Object.keys(map).forEach(ruleId => {
+      const c = map[ruleId];
+      const pEl = document.querySelector('[data-live-pkts="' + CSS.escape(ruleId) + '"]');
+      const bEl = document.querySelector('[data-live-bytes="' + CSS.escape(ruleId) + '"]');
+      if (pEl) pEl.textContent = formatFwHits(c.packets);
+      if (bEl) bEl.textContent = formatFwBytes(c.bytes);
+    });
+  } catch (e) {
+    // Non-fatal: keep last displayed counters
+  } finally {
+    if (manual && btn) btn.disabled = false;
+  }
+}
+document.addEventListener('DOMContentLoaded', () => { refreshFirewallCounters(false); });
 </script>
 
 <!-- ========================================================

@@ -65,6 +65,12 @@
   </div>
 </div>
 
+<?php if (! empty($plugin['settings_schema']) && is_array($plugin['settings_schema'])): ?>
+  <div style="margin-bottom:16px;">
+    <?= view('plugins/_configure', ['plugin' => $plugin, 'schema' => $plugin['settings_schema'], 'values' => $plugin['settings_values'] ?? []]) ?>
+  </div>
+<?php endif; ?>
+
 <div class="card card-glass animate-in animate-in-delay-2" style="padding:0; overflow:hidden;">
   <div style="padding:14px 16px; border-bottom:1px solid var(--color-border);">
     <div style="font-weight:700; font-size:0.9rem;">Declared capabilities</div>
