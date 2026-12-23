@@ -143,7 +143,7 @@ class SystemSettings extends BaseController
                   'webgui_login_banner_enabled','webgui_sticky_header_enabled',
                   'webgui_sticky_blink_enabled',
                   'ssh_root_login','notif_email_enabled','ipv6_enabled',
-                  'telemetry_enabled','metrics_enabled','gui_https_enabled'] as $checkbox) {
+                  'telemetry_enabled','metrics_enabled','gui_https_enabled','central_enabled'] as $checkbox) {
             $post[$checkbox] = isset($post[$checkbox]) ? 1 : 0;
         }
 

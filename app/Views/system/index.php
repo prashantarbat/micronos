@@ -587,6 +587,38 @@ if (!function_exists('stickyColor')) {
         </div>
       </div>
     </div>
+
+    <?php
+      $centralOn  = (int) sv('central_enabled', $settings, 0) === 1;
+      $centralUrl = (string) sv('central_url', $settings, '');
+    ?>
+    <div class="card card-glass" style="margin-bottom:20px;" id="micron-central">
+      <div class="card-header">
+        <span class="card-title">
+          <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"/></svg>
+          Micron Central — Multi-Branch Fleet Management (Opt-In)
+        </span>
+      </div>
+      <div class="card-body">
+        <div style="display:flex; align-items:center; gap:14px; padding:12px 14px; background:var(--color-surface-3); border:1px solid var(--color-border); border-radius:8px; margin-bottom:14px;">
+          <label class="toggle-switch" style="margin:0;">
+            <input type="checkbox" name="central_enabled" id="central_enabled" value="1" <?= $centralOn ? 'checked' : '' ?>>
+            <span class="toggle-slider"></span>
+          </label>
+          <div>
+            <div style="font-size:0.85rem; font-weight:600; color:var(--text-primary);"><?= $centralOn ? 'Fleet Agent Enabled' : 'Standalone Mode (Disabled)' ?></div>
+            <div style="font-size:0.74rem; color:var(--text-muted);">Outbound-only TLS heartbeat for multi-branch inventory, CVE rollup, and staged A/B rollouts. Never sends private keys or secrets.</div>
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label" for="central_url">Micron Central Controller URL (HTTPS)</label>
+          <input type="url" id="central_url" name="central_url" class="form-control" style="font-family:var(--font-mono); font-size:0.82rem;" value="<?= esc($centralUrl) ?>" placeholder="https://central.example.com">
+          <div style="margin-top:8px; font-size:0.74rem; color:var(--text-muted);">
+            CLI enrollment: <code>microctl central enroll https://central.example.com &lt;token&gt;</code> &middot; Status: <strong><?= esc((string) ($settings['central_last_status'] ?? 'not_enrolled')) ?></strong>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- ══════════════════════════════════════════════

@@ -44,6 +44,9 @@ class SystemSettingsModel extends Model
         'telemetry_enabled',
         // Observability & opt-in HTTPS management proxy
         'metrics_enabled', 'metrics_token', 'gui_https_enabled',
+        // Opt-in Micron Central fleet management
+        'central_enabled', 'central_url', 'central_org_token',
+        'central_enrolled_at', 'central_last_heartbeat_at', 'central_last_status',
         // Licence agreement acceptance (Eula controller)
         'eula_version', 'eula_accepted_at', 'eula_accepted_by',
         // Misc

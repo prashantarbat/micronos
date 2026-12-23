@@ -614,6 +614,13 @@ switch ($cmd) {
             }
         }));
 
+    case 'central':
+        $sub = $args[1] ?? 'status';
+        if (! in_array($sub, ['status', 'enroll', 'heartbeat', 'unenroll'], true)) {
+            micron_fail_usage('microctl central <status|enroll <https://url> <token>|heartbeat|unenroll>');
+        }
+        exit(micron_spark($root, array_merge(['central', $sub], array_slice($args, 2))) === 0 ? 0 : MICRON_EXIT_FAILED);
+
     case 'slot':
         $opts = micron_opts(array_slice($args, 1));
         $sub  = $opts['_'][0] ?? 'status';
@@ -899,6 +906,8 @@ Daemon commands (talk to micrond directly; add --json for machine output):
                              Check or apply OS package updates via micrond
   slot <status|switch <A|B> [--yes]>
                              Inspect or switch the active A/B root boot slot
+  central <status|enroll|heartbeat|unenroll>
+                             Opt-in Micron Central multi-branch fleet management
   diag <tool> [args]         Diagnostic toolkit (tools|telnet|mtr|nmap|dns|whois|arping|sockets|tls|http|iperf3|ethtool)
   rpc methods                Every daemon method with its capability class
   doctor                     Socket, daemon, database, disk and service checks
