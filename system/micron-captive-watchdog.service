@@ -1,0 +1,14 @@
+[Unit]
+Description=Micron OS Captive Portal session watchdog sync
+After=micrond.service
+Wants=micrond.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/microctl captive watchdog-sync
+Nice=10
+TimeoutStartSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+StandardOutput=journal
+StandardError=journal

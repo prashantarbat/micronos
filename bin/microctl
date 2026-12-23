@@ -614,6 +614,18 @@ switch ($cmd) {
             }
         }));
 
+    case 'captive':
+        $opts = micron_opts(array_slice($args, 1));
+        $sub  = $opts['_'][0] ?? '';
+        if ($sub === 'watchdog-sync') {
+            exit(micron_emit(micron_rpc('captive.watchdog_sync', ['dry_run' => ! empty($opts['dry-run'])], 30), $opts,
+                static function (array $r): void {
+                    printf("Captive watchdog: checked=%d revoked=%d status=%s\n",
+                        (int) ($r['checked'] ?? 0), (int) ($r['revoked'] ?? 0), (string) ($r['status'] ?? 'ok'));
+                }));
+        }
+        micron_fail_usage('microctl captive watchdog-sync [--dry-run] [--json]');
+
     case 'central':
         $sub = $args[1] ?? 'status';
         if (! in_array($sub, ['status', 'enroll', 'heartbeat', 'unenroll'], true)) {
@@ -908,6 +920,8 @@ Daemon commands (talk to micrond directly; add --json for machine output):
                              Inspect or switch the active A/B root boot slot
   central <status|enroll|heartbeat|unenroll>
                              Opt-in Micron Central multi-branch fleet management
+  captive watchdog-sync [--dry-run]
+                             Evict expired or over-quota captive portal sessions
   diag <tool> [args]         Diagnostic toolkit (tools|telnet|mtr|nmap|dns|whois|arping|sockets|tls|http|iperf3|ethtool)
   rpc methods                Every daemon method with its capability class
   doctor                     Socket, daemon, database, disk and service checks

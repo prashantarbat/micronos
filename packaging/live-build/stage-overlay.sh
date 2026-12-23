@@ -174,6 +174,14 @@ if [ -f "${root}/system/micron-gui-https.conf" ]; then
     install -m 0644 "${root}/system/micron-gui-https.conf" "${out}/etc/nginx/sites-available/micron-gui-https"
 fi
 
+# Captive portal session watchdog timer (evicts expired/over-quota sessions every 60s).
+if [ -f "${root}/system/micron-captive-watchdog.service" ] && [ -f "${root}/system/micron-captive-watchdog.timer" ]; then
+    install -d "${out}/etc/systemd/system/timers.target.wants"
+    install -m 0644 "${root}/system/micron-captive-watchdog.service" "${out}/etc/systemd/system/micron-captive-watchdog.service"
+    install -m 0644 "${root}/system/micron-captive-watchdog.timer" "${out}/etc/systemd/system/micron-captive-watchdog.timer"
+    ln -sf /etc/systemd/system/micron-captive-watchdog.timer "${out}/etc/systemd/system/timers.target.wants/micron-captive-watchdog.timer"
+fi
+
 if [ -f "${root}/system/micron-sdwan-probe" ]; then
     install -m 0755 "${root}/system/micron-sdwan-probe" "${out}/usr/local/bin/micron-sdwan-probe"
 fi

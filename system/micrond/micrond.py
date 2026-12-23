@@ -3775,6 +3775,66 @@ class RpcHandler(NetworkMixin, OpsMixin, ToolkitMixin):
             "message": f"Simulated slot switch to Slot {target} (micron-slot/grubenv not present).",
         }
 
+    async def rpc_system_gui_https_apply(self, params: Dict[str, Any]) -> Dict[str, Any]:
+        """Enable or disable the opt-in Nginx HTTPS management proxy on port 8443."""
+        enabled = self._diag_checkbox(params.get("enabled", False))
+        avail = str(params.get("sites_available") or "/etc/nginx/sites-available/micron-gui-https")
+        link = str(params.get("sites_enabled") or "/etc/nginx/sites-enabled/micron-gui-https")
+
+        if enabled:
+            if not os.path.isfile(avail):
+                return {"success": True, "status": "simulated", "enabled": True, "message": "nginx template not installed on this host"}
+            try:
+                os.makedirs(os.path.dirname(link), exist_ok=True)
+                if os.path.lexists(link):
+                    os.unlink(link)
+                os.symlink(avail, link)
+            except OSError as exc:
+                return {"success": False, "status": "error", "message": str(exc)}
+        else:
+            try:
+                if os.path.lexists(link):
+                    os.unlink(link)
+            except OSError as exc:
+                return {"success": False, "status": "error", "message": str(exc)}
+
+        nginx_bin = OpsMixin._which("nginx")
+        if nginx_bin:
+            test = self._run([nginx_bin, "-t"])
+            if test.returncode != 0:
+                if enabled and os.path.lexists(link):
+                    try:
+                        os.unlink(link)
+                    except OSError:
+                        pass
+                return {"success": False, "status": "nginx_config_error", "message": (test.stderr or "nginx -t failed").strip()[:200]}
+            self._run(["systemctl", "reload", "nginx"])
+
+        return {
+            "success": True,
+            "status": "applied",
+            "enabled": enabled,
+            "message": "Management HTTPS proxy (8443) " + ("enabled." if enabled else "disabled."),
+        }
+
+    async def rpc_system_central_timer_apply(self, params: Dict[str, Any]) -> Dict[str, Any]:
+        """Enable or disable the opt-in Micron Central fleet heartbeat systemd timer."""
+        enabled = self._diag_checkbox(params.get("enabled", False))
+        unit = "micron-central.timer"
+        systemctl = OpsMixin._which("systemctl")
+        if not systemctl:
+            return {"success": True, "status": "simulated", "enabled": enabled, "unit": unit}
+
+        action = ["enable", "--now", unit] if enabled else ["disable", "--now", unit]
+        res = self._run([systemctl] + action)
+        return {
+            "success": res.returncode == 0,
+            "status": "applied" if res.returncode == 0 else "error",
+            "enabled": enabled,
+            "unit": unit,
+            "message": (res.stdout or res.stderr or f"{unit} updated").strip()[:200],
+        }
+
     # ------------------ Network Interface Methods ------------------
     async def rpc_interface_list(self, params: Dict[str, Any]) -> Dict[str, Any]:
         res = subprocess.run(["ip", "-j", "addr", "show"], capture_output=True, text=True)

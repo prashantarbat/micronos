@@ -195,12 +195,23 @@ class SystemSettings extends BaseController
         $sshEnabledNow = isset($post['ssh_enabled']) ? (int) $post['ssh_enabled'] : $sshEnabledWas;
         $certIdWas     = (int) ($previous['webgui_cert_id'] ?? 0);
         $certIdNow     = isset($post['webgui_cert_id']) ? (int) $post['webgui_cert_id'] : $certIdWas;
+        $guiHttpsWas   = (int) ($previous['gui_https_enabled'] ?? 0);
+        $guiHttpsNow   = isset($post['gui_https_enabled']) ? (int) $post['gui_https_enabled'] : $guiHttpsWas;
+        $centralWas    = (int) ($previous['central_enabled'] ?? 0);
+        $centralNow    = isset($post['central_enabled']) ? (int) $post['central_enabled'] : $centralWas;
 
         $this->model->saveSettings($post);
 
         // Apply SSH daemon settings (port, authentication, root login)
         $applier = $this->applier();
         $applier->ssh($post);
+
+        if ($guiHttpsNow !== $guiHttpsWas) {
+            $this->ipc->call('system.gui_https_apply', ['enabled' => $guiHttpsNow === 1]);
+        }
+        if ($centralNow !== $centralWas) {
+            $this->ipc->call('system.central_timer_apply', ['enabled' => $centralNow === 1]);
+        }
 
         // Apply Web GUI TLS certificate if changed
         if ($certIdNow !== $certIdWas) {

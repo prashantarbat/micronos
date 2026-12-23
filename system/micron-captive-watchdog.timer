@@ -1,0 +1,10 @@
+[Unit]
+Description=Micron OS Captive Portal session watchdog timer (every 60s)
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=60s
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target
