@@ -2055,8 +2055,7 @@ class Diagnostics extends BaseController
         $filename = 'micronos-support-bundle-' . date('Ymd-His') . '.json';
 
         return $this->response
-            ->setHeader('Content-Type', 'application/json; charset=utf-8')
             ->setHeader('Content-Disposition', 'attachment; filename="' . $filename . '"')
-            ->setBody((string) json_encode($bundle, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+            ->setJSON($bundle);
     }
 }
