@@ -56,5 +56,11 @@ final class MicronCentralTest extends CIUnitTestCase
         $sent = $central->sendHeartbeat();
         $this->assertFalse($sent['ok']);
         $this->assertSame('disabled', $sent['status']);
+
+        $jobOk = $central->executeAllowlistedJob('slot.status');
+        $this->assertTrue($jobOk['ok']);
+
+        $jobBad = $central->executeAllowlistedJob('shell.exec');
+        $this->assertFalse($jobBad['ok']);
     }
 }

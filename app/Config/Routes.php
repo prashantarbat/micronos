@@ -735,6 +735,7 @@ $routes->group('diag', ['filter' => 'permission:system.info.view'], function ($r
     $r->post('dns-benchmark', 'Diagnostics::dnsBenchmark', ['filter' => 'permission:diag.ping']);
     // Diagnostic Toolkit (bounded daemon RPCs: telnet, nmap, mtr, dns_query, whois, arping, sockets, tls, http, iperf3, ethtool)
     $r->get('tools', 'Diagnostics::tools');
+    $r->get('support-bundle', 'Diagnostics::supportBundle');
     $r->post('telnet', 'Diagnostics::telnet', ['filter' => 'permission:diag.telnet']);
     $r->post('nmap', 'Diagnostics::nmap', ['filter' => 'permission:diag.scan']);
     $r->post('nmap/start', 'Diagnostics::nmapStart', ['filter' => 'permission:diag.scan']);

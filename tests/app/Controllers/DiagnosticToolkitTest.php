@@ -36,6 +36,18 @@ final class DiagnosticToolkitTest extends CIUnitTestCase
         $result->assertOK();
         $result->assertSee('Advanced Toolkit');
         $result->assertSee('btnRunToolkit');
+        $result->assertSee('Support Bundle');
+    }
+
+    public function testSupportBundleReturnsSanitizedJson(): void
+    {
+        $result = $this->withSession($this->adminSession())->get('diag/support-bundle');
+        $result->assertOK();
+        $json = json_decode((string) $result->getJSON(), true);
+        $this->assertTrue($json['redacted'] ?? false);
+        $this->assertArrayHasKey('appliance', $json);
+        $this->assertArrayHasKey('boot_slots', $json);
+        $this->assertArrayNotHasKey('password', $json);
     }
 
     public function testToolsEndpointReturnsToolkitInventory(): void

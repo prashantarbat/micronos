@@ -2018,4 +2018,45 @@ class Diagnostics extends BaseController
             'output'  => "Settings for {$p['interface']} (mode: {$p['mode']}, dev mock):\n\tSpeed: 1000Mb/s\n\tDuplex: Full\n\tAuto-negotiation: on\n\tLink detected: yes\n",
         ]);
     }
+
+    /**
+     * GET /diag/support-bundle — generates a sanitized JSON diagnostic bundle
+     * (never includes passwords, private keys, tokens, or connector_secrets).
+     */
+    public function supportBundle()
+    {
+        $db   = \Config\Database::connect();
+        $cfg  = (new \App\Models\SystemSettingsModel())->getSettings();
+        $slot = $this->ipc->isMock()
+            ? ['active_slot' => 'A', 'standby_slot' => 'B', 'slot_a_ok' => true, 'slot_b_ok' => true]
+            : (array) (($this->ipc->call('system.slot_status')['result'] ?? []));
+
+        $bundle = [
+            'generated_at' => gmdate('c'),
+            'redacted'     => true,
+            'appliance'    => [
+                'version'   => \App\Libraries\AppVersion::get(),
+                'hostname'  => (string) ($cfg['hostname'] ?? ''),
+                'micron_id' => (string) ($cfg['micron_id'] ?? ''),
+                'timezone'  => (string) ($cfg['timezone'] ?? 'UTC'),
+                'php'       => PHP_VERSION,
+                'os'        => PHP_OS_FAMILY,
+            ],
+            'boot_slots'    => $slot,
+            'stats'         => $this->getSystemStats(),
+            'routing_table' => $this->getRoutingTable(),
+            'counts'        => [
+                'firewall_rules' => $db->tableExists('firewall_rules') ? $db->table('firewall_rules')->countAllResults() : 0,
+                'interfaces'     => $db->tableExists('interfaces') ? $db->table('interfaces')->countAllResults() : 0,
+                'wireguard_peers'=> $db->tableExists('wireguard_peers') ? $db->table('wireguard_peers')->countAllResults() : 0,
+            ],
+        ];
+
+        $filename = 'micronos-support-bundle-' . date('Ymd-His') . '.json';
+
+        return $this->response
+            ->setHeader('Content-Type', 'application/json; charset=utf-8')
+            ->setHeader('Content-Disposition', 'attachment; filename="' . $filename . '"')
+            ->setBody((string) json_encode($bundle, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+    }
 }

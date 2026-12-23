@@ -188,7 +188,7 @@ class MicronCentral
             ],
         ]);
 
-        curl_exec($ch);
+        $respBody = curl_exec($ch);
         $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $err      = curl_error($ch);
         curl_close($ch);
@@ -201,6 +201,76 @@ class MicronCentral
             'central_last_status'       => $status,
         ]);
 
-        return ['ok' => $ok, 'status' => $status, 'http_code' => $httpCode];
+        $jobsExecuted = 0;
+        if ($ok && is_string($respBody) && $respBody !== '') {
+            $decoded = json_decode($respBody, true);
+            foreach ((array) ($decoded['pending_jobs'] ?? []) as $job) {
+                if (! is_array($job) || empty($job['id']) || empty($job['action'])) {
+                    continue;
+                }
+                $res = $this->executeAllowlistedJob((string) $job['action']);
+                $this->postJobResult($url, $token, (int) $job['id'], $res['ok'], $res['output']);
+                $jobsExecuted++;
+            }
+        }
+
+        return ['ok' => $ok, 'status' => $status, 'http_code' => $httpCode, 'jobs_executed' => $jobsExecuted];
+    }
+
+    /**
+     * Executes only strictly allowlisted read/operational jobs from Micron Central.
+     *
+     * @return array{ok: bool, output: string}
+     */
+    public function executeAllowlistedJob(string $action): array
+    {
+        $ipc = \Config\Services::ipc();
+
+        return match ($action) {
+            'slot.status' => (static function () use ($ipc): array {
+                $r = $ipc->isMock() ? ['result' => ['active_slot' => 'A', 'standby_slot' => 'B']] : $ipc->call('system.slot_status');
+
+                return ['ok' => true, 'output' => (string) json_encode($r['result'] ?? $r)];
+            })(),
+            'updates.check' => (static function () use ($ipc): array {
+                $r = $ipc->isMock() ? ['result' => ['count' => 0, 'packages' => []]] : $ipc->call('system.updates_check');
+
+                return ['ok' => true, 'output' => (string) json_encode($r['result'] ?? $r)];
+            })(),
+            'connectors.sync' => (static function (): array {
+                $reg = new \App\Connectors\ManifestRegistry();
+
+                return ['ok' => true, 'output' => 'Discovered ' . count($reg->all()) . ' connector manifests.'];
+            })(),
+            'backup.create' => (static function (): array {
+                $b = (new BackupEngine())->createBackup(null);
+
+                return ['ok' => true, 'output' => 'Snapshot created: ' . ($b['filename'] ?? 'ok') . ' (' . ($b['size'] ?? 0) . ' bytes)'];
+            })(),
+            default => ['ok' => false, 'output' => 'Refused: action is not in the appliance allowlist.'],
+        };
+    }
+
+    private function postJobResult(string $url, string $token, int $jobId, bool $ok, string $output): void
+    {
+        $ch = curl_init($url . '/api/v1/fleet/job-result');
+        if ($ch === false) {
+            return;
+        }
+        curl_setopt_array($ch, [
+            CURLOPT_POST           => true,
+            CURLOPT_POSTFIELDS     => (string) json_encode(['job_id' => $jobId, 'ok' => $ok, 'output' => substr($output, 0, 4000)]),
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 8,
+            CURLOPT_TIMEOUT        => 15,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
+            CURLOPT_HTTPHEADER     => [
+                'Content-Type: application/json',
+                'Authorization: Bearer ' . $token,
+            ],
+        ]);
+        curl_exec($ch);
+        curl_close($ch);
     }
 }
