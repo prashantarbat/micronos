@@ -511,7 +511,7 @@ if (!function_exists('stickyColor')) {
       </div>
       <div class="card-body">
         <div class="form-group" style="margin-bottom:0;">
-          <label class="form-label">Report this install to micronos.microninfo.com</label>
+          <label class="form-label">Report this install to os.microninfo.com</label>
           <div style="display:flex; align-items:center; gap:14px; padding:14px 16px; background:var(--color-surface-3); border:1px solid var(--color-border); border-radius:8px;">
             <label class="toggle-switch" style="margin:0;">
               <input type="checkbox" name="telemetry_enabled" id="telemetry_enabled" value="1" <?= $checkinOn ? 'checked' : '' ?> <?= config('Telemetry')->allowed ? '' : 'disabled' ?>>

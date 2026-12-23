@@ -5,7 +5,7 @@ namespace App\Libraries;
 use Config\Telemetry;
 
 /**
- * Builds and sends the install check-in to micronos.microninfo.com.
+ * Builds and sends the install check-in to os.microninfo.com.
  *
  * What is sent is exactly payload(): identity of the appliance (Micron
  * Appliance ID, hostname), what it runs (version, kernel, boot slot), how it is

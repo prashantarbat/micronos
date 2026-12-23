@@ -1,5 +1,5 @@
 [Unit]
-Description=Micron OS install check-in (micronos.microninfo.com)
+Description=Micron OS install check-in (os.microninfo.com)
 Documentation=file:///usr/local/micron/docs/INSTALL_CHECKIN.md
 # Sends the appliance ID, hostname, version, uptime, boot slot, active rule
 # count and basic hardware facts. Turn it off in System > Networking >

@@ -1,6 +1,6 @@
 # Install check-in
 
-Every Micron OS appliance tells **micronos.microninfo.com** that it exists: once
+Every Micron OS appliance tells **os.microninfo.com** that it exists: once
 about five minutes after boot, and then once a day. The project uses it to count
 active installs, see which versions and hardware are in use, and plan security
 fixes and support.
@@ -11,7 +11,7 @@ nothing is sent.
 
 ## What is sent
 
-One HTTPS POST of JSON to `https://micronos.microninfo.com/api/v1/checkin`:
+One HTTPS POST of JSON to `https://os.microninfo.com/api/v1/checkin`:
 
 | Field | Example | From |
 | :--- | :--- | :--- |
@@ -68,4 +68,4 @@ To stop the timer entirely: `systemctl disable --now micron-checkin.timer`.
 ## Deleting what was sent
 
 Email the Micron Appliance ID to the address on
-https://micronos.microninfo.com/legal/privacy and the install's records are deleted.
+https://os.microninfo.com/legal/privacy and the install's records are deleted.

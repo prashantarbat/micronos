@@ -7,7 +7,7 @@ use CodeIgniter\CLI\BaseCommand;
 use CodeIgniter\CLI\CLI;
 
 /**
- * Tells micronos.microninfo.com that this appliance exists.
+ * Tells os.microninfo.com that this appliance exists.
  *
  *     php spark micron:checkin              send now (what the timer runs)
  *     php spark micron:checkin --show       print what would be sent, send nothing
@@ -23,7 +23,7 @@ class InstallCheckinCommand extends BaseCommand
 {
     protected $group       = 'MicronOS';
     protected $name        = 'micron:checkin';
-    protected $description = 'Send the install check-in (appliance ID, hostname, version, uptime, boot slot, rule count, hardware) to micronos.microninfo.com, or turn it on/off.';
+    protected $description = 'Send the install check-in (appliance ID, hostname, version, uptime, boot slot, rule count, hardware) to os.microninfo.com, or turn it on/off.';
     protected $usage       = 'micron:checkin [--show] [--status] [--enable|--disable] [--event=auto|boot|daily|manual]';
     protected $options     = [
         '--show'    => 'Print the exact JSON that would be sent and send nothing.',

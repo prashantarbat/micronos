@@ -8,7 +8,7 @@
 
 ## 1. Executive Summary
 
-Micron OS appliances already ship an opt-out **Install Check-in** (`app/Libraries/InstallCheckin.php`, `system/micron-checkin.timer`) that reports minimal appliance identity (`micron_id`, hostname, version, uptime, active boot slot, rule count, hardware summary) to `micronos.microninfo.com`.
+Micron OS appliances already ship an opt-out **Install Check-in** (`app/Libraries/InstallCheckin.php`, `system/micron-checkin.timer`) that reports minimal appliance identity (`micron_id`, hostname, version, uptime, active boot slot, rule count, hardware summary) to `os.microninfo.com`.
 
 **Micron Central** extends this lightweight heartbeat into an **optional, self-hostable or cloud-hosted multi-branch fleet controller** purpose-built for MSPs, distributed enterprises, and branch offices operating over unstable power and WAN links.
 

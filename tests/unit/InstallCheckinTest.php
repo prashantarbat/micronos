@@ -114,7 +114,7 @@ final class InstallCheckinTest extends CIUnitTestCase
 
         $r = $this->checkin($this->settings(), $post)->send('manual');
         $this->assertTrue($r['sent']);
-        $this->assertSame('https://micronos.microninfo.com/api/v1/checkin', $seen[0]);
+        $this->assertSame('https://os.microninfo.com/api/v1/checkin', $seen[0]);
         $this->assertSame('manual', $seen[1]['event']);
     }
 

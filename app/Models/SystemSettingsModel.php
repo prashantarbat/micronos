@@ -118,7 +118,7 @@ class SystemSettingsModel extends Model
         'dns_default_servers' => '1.1.1.1, 8.8.8.8',
         // IPv6 is off until an administrator turns it on (System > Networking).
         'ipv6_enabled'        => 0,
-        // Install check-in to micronos.microninfo.com: on until turned off
+        // Install check-in to os.microninfo.com: on until turned off
         // (System > Networking > Install check-in).
         'telemetry_enabled'     => 1,
         'telemetry_last_at'     => null,

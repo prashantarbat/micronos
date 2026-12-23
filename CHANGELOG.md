@@ -43,7 +43,7 @@ All notable changes to Micron OS are documented here. The format follows
   accepts it for the appliance.
 - Install check-in: once after boot and then daily, the appliance reports its
   Micron Appliance ID, hostname, version, uptime, boot slot, active rule count,
-  last config save and basic hardware to micronos.microninfo.com
+  last config save and basic hardware to os.microninfo.com
   (`micron-checkin.timer`, `php spark micron:checkin`). On by default; the
   installer asks, and System > Networking turns it off. See
   [docs/INSTALL_CHECKIN.md](docs/INSTALL_CHECKIN.md).

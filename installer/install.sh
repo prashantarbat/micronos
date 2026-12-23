@@ -762,7 +762,7 @@ fi
 # Install check-in disclosure: said before the disk is touched, so the choice is
 # made knowingly. Kickstart: INSTALL_CHECKIN="no" turns it off.
 echo -e "${BOLD}Install check-in${NC}"
-echo "  Once at boot and then daily, this appliance reports to micronos.microninfo.com:"
+echo "  Once at boot and then daily, this appliance reports to os.microninfo.com:"
 echo "  its Micron Appliance ID, hostname, version, uptime, boot slot, active rule count,"
 echo "  last configuration save and basic hardware facts. The website records the public"
 echo "  IP it comes from and looks up the country and city. Rules, traffic, logs, users"
