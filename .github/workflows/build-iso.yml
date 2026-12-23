@@ -32,9 +32,12 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            live-build debootstrap squashfs-tools xorriso isolinux syslinux-common \
-            grub-pc-bin grub-efi-amd64-bin mtools dosfstools zstd rsync \
-            composer php-cli php-intl php-mbstring php-sqlite3 php-curl php-xml
+            live-build debootstrap debian-archive-keyring squashfs-tools xorriso \
+            isolinux syslinux-common grub-pc-bin grub-efi-amd64-bin mtools dosfstools \
+            zstd rsync composer php-cli php-intl php-mbstring php-sqlite3 php-curl php-xml
+          if [ ! -e /usr/share/debootstrap/scripts/trixie ]; then
+            sudo ln -sf sid /usr/share/debootstrap/scripts/trixie
+          fi
 
       - name: Prepare output directory and build ISO
         run: |
@@ -49,15 +52,16 @@ jobs:
                MICRONOS_OUTPUT_DIR="${RUNNER_TEMP}/iso-out" \
                MICRONOS_BUILD_DIR="${RUNNER_TEMP}/micronos-builder" \
                bash packaging/rebuild_iso.sh ${VERSION_ARG}
-          ls -lh "${RUNNER_TEMP}/iso-out"
+          ls -lhR "${RUNNER_TEMP}/iso-out"
 
       - name: Upload ISO and Checksums Artifact
         uses: actions/upload-artifact@v4
         with:
           name: micronos-iso-${{ github.run_number }}
           path: |
-            ${{ runner.temp }}/iso-out/micronos-*.iso
-            ${{ runner.temp }}/iso-out/micronos-*.checksums.txt
+            ${{ runner.temp }}/iso-out/**/micronos-*.iso
+            ${{ runner.temp }}/iso-out/**/micronos-*.checksums.txt
+            ${{ runner.temp }}/iso-out/**/micronos-*.sha256
           retention-days: 14
 
       - name: Publish Release Assets (on v* tags)
@@ -65,9 +69,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          mapfile -t ASSETS < <(find "${RUNNER_TEMP}/iso-out" -maxdepth 2 -type f \( -name 'micronos-*.iso' -o -name 'micronos-*.checksums.txt' -o -name 'micronos-*.sha256' \))
           gh release create "${GITHUB_REF_NAME}" \
-            "${RUNNER_TEMP}/iso-out"/micronos-*.iso \
-            "${RUNNER_TEMP}/iso-out"/micronos-*.checksums.txt \
+            "${ASSETS[@]}" \
             --title "Micron OS ${GITHUB_REF_NAME}" \
             --notes-file docs/RELEASE_NOTES_1.0.0.md \
             --draft

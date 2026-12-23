@@ -116,9 +116,9 @@ VERSION="${ver} (amd64)"
 VERSION_CODENAME=trixie
 ID=micronos
 ID_LIKE=debian
-HOME_URL="https://micronos.local/"
-SUPPORT_URL="https://micronos.local/support"
-BUG_REPORT_URL="https://micronos.local/bugs"
+HOME_URL="https://os.microninfo.com/"
+SUPPORT_URL="https://os.microninfo.com/support"
+BUG_REPORT_URL="https://github.com/prashantarbat/micronos/issues"
 OSRELEOF
 }
 
@@ -181,11 +181,12 @@ if [ -n "${crlf_files}" ]; then
 fi
 
 echo "=== 1. Syncing build configs, bootloaders, and templates from ${REPO_DIR} ==="
-mkdir -p "${BUILD_DIR}/config/bootloaders"
+mkdir -p "${BUILD_DIR}/config/bootloaders" "${BUILD_DIR}/auto"
 cp -rf "${REPO_DIR}/packaging/live-build/config/bootloaders/"* "${BUILD_DIR}/config/bootloaders/"
 cp -rf "${REPO_DIR}/packaging/live-build/config/hooks" "${BUILD_DIR}/config/"
 cp -rf "${REPO_DIR}/packaging/live-build/config/package-lists" "${BUILD_DIR}/config/"
 cp -f  "${REPO_DIR}/packaging/live-build/auto/config" "${BUILD_DIR}/auto/config"
+chmod 0755 "${BUILD_DIR}/auto/config"
 if [ "$(realpath "$0" 2>/dev/null || true)" != "$(realpath "${BUILD_DIR}/rebuild_iso.sh" 2>/dev/null || true)" ]; then
     cp -f "${REPO_DIR}/packaging/rebuild_iso.sh" "${BUILD_DIR}/rebuild_iso.sh" 2>/dev/null || true
 fi

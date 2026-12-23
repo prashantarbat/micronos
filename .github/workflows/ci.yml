@@ -40,7 +40,7 @@ jobs:
         run: |
           shellcheck --severity=error system/micron-banner system/micron-network system/micron-ready-beep \
             system/numlock.sh system/micron-menu.sh system/micron-prompt.sh bin/micron-menu \
-            installer/install.sh installer/micron-healthcheck installer/micron-slot installer/micron-slot-rescue \
+            installer/install.sh installer/gui/launch.sh installer/micron-healthcheck installer/micron-slot installer/micron-slot-rescue \
             packaging/live-build/stage-overlay.sh packaging/rebuild_iso.sh packaging/finalize_iso.sh \
             packaging/live-build/config/hooks/live/*.hook.chroot
       - name: Python (ruff)

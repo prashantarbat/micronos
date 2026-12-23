@@ -298,6 +298,8 @@ for executable in \
     bin/microctl \
     bin/micron-menu \
     installer/install.sh \
+    installer/gui/server.py \
+    installer/gui/launch.sh \
     installer/micron-slot \
     installer/micron-slot-rescue \
     installer/micron-healthcheck \

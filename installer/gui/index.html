@@ -1,0 +1,609 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Micron OS — Graphical Appliance Installer</title>
+<style>
+:root{
+  --bg:#070c18;--surface:#0f172a;--surface-2:#162036;--surface-3:#1e293b;
+  --border:rgba(148,163,184,.18);--border-hi:rgba(6,182,212,.55);
+  --text:#f1f5f9;--text-2:#cbd5e1;--muted:#94a3b8;
+  --cyan:#06b6d4;--emerald:#10b981;--amber:#f59e0b;--red:#ef4444;--purple:#a855f7;
+  --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Ubuntu,"DejaVu Sans",sans-serif;
+  --mono:ui-monospace,"SFMono-Regular",Menlo,Consolas,"DejaVu Sans Mono",monospace;
+  --radius:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;height:100%;background:radial-gradient(circle at 18% 12%,rgba(6,182,212,.14),transparent 42%),radial-gradient(circle at 86% 85%,rgba(168,85,247,.12),transparent 45%),var(--bg);color:var(--text);font-family:var(--font);font-size:14px;line-height:1.5;overflow:hidden}
+.shell{display:grid;grid-template-columns:280px 1fr;height:100vh}
+.sidebar{background:rgba(15,23,42,.92);border-right:1px solid var(--border);padding:24px 20px;display:flex;flex-direction:column;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:26px}
+.brand-mark{width:40px;height:40px;border-radius:11px;background:linear-gradient(135deg,var(--cyan),var(--purple));display:flex;align-items:center;justify-content:center;font-weight:900;font-size:18px;color:#fff;box-shadow:0 6px 20px rgba(6,182,212,.3)}
+.brand-title{font-size:1.15rem;font-weight:800;letter-spacing:-.02em}
+.brand-sub{font-size:.72rem;color:var(--cyan);font-family:var(--mono)}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.step-item{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;color:var(--muted);border:1px solid transparent;transition:all .18s ease}
+.step-item.active{background:rgba(6,182,212,.12);border-color:rgba(6,182,212,.35);color:var(--text);font-weight:600}
+.step-item.done{color:var(--emerald)}
+.step-num{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;background:var(--surface-3);color:var(--muted);flex-shrink:0}
+.step-item.active .step-num{background:var(--cyan);color:#04121d}
+.step-item.done .step-num{background:var(--emerald);color:#041a12}
+.sidebar-foot{font-size:.72rem;color:var(--muted);border-top:1px solid var(--border);padding-top:14px}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;font-size:.7rem;font-weight:700;font-family:var(--mono)}
+.pill-cyan{background:rgba(6,182,212,.15);color:var(--cyan);border:1px solid rgba(6,182,212,.35)}
+.pill-green{background:rgba(16,185,129,.15);color:var(--emerald);border:1px solid rgba(16,185,129,.35)}
+.pill-amber{background:rgba(245,158,11,.15);color:var(--amber);border:1px solid rgba(245,158,11,.35)}
+.pill-red{background:rgba(239,68,68,.15);color:var(--red);border:1px solid rgba(239,68,68,.35)}
+.pill-muted{background:rgba(148,163,184,.12);color:var(--muted);border:1px solid rgba(148,163,184,.25)}
+
+.main{display:flex;flex-direction:column;height:100vh;overflow:hidden}
+.topbar{padding:16px 32px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;background:rgba(15,23,42,.55)}
+.topbar h1{margin:0;font-size:1.25rem;font-weight:800;letter-spacing:-.01em}
+.topbar p{margin:2px 0 0;font-size:.8rem;color:var(--muted)}
+.content{flex:1;overflow-y:auto;padding:24px 32px}
+.footer{padding:14px 32px;border-top:1px solid var(--border);background:rgba(15,23,42,.85);display:flex;justify-content:space-between;align-items:center}
+
+.card{background:rgba(15,23,42,.8);border:1px solid var(--border);border-radius:var(--radius);padding:18px 20px;margin-bottom:16px}
+.card h2{margin:0 0 10px;font-size:.95rem;font-weight:700;color:var(--text)}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.stat-box{background:var(--surface-2);border:1px solid var(--border);border-radius:11px;padding:14px}
+.stat-label{font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
+.stat-val{font-size:1.05rem;font-weight:800;margin-top:4px;font-family:var(--mono);color:var(--text)}
+.stat-sub{font-size:.72rem;color:var(--muted);margin-top:2px}
+
+label.field-label{display:block;font-size:.78rem;font-weight:600;color:var(--text-2);margin-bottom:6px}
+.input,select{width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);font-size:.88rem;font-family:var(--font);outline:none;transition:border-color .15s}
+.input:focus,select:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(6,182,212,.15)}
+.hint{font-size:.74rem;color:var(--muted);margin-top:5px}
+
+.btn{padding:10px 20px;border-radius:9px;border:1px solid transparent;font-weight:700;font-size:.86rem;cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:all .15s}
+.btn-primary{background:linear-gradient(135deg,var(--cyan),#0284c7);color:#04121d}
+.btn-primary:hover{filter:brightness(1.08)}
+.btn-primary:disabled{opacity:.45;cursor:not-allowed}
+.btn-danger{background:linear-gradient(135deg,var(--red),#b91c1c);color:#fff}
+.btn-success{background:linear-gradient(135deg,var(--emerald),#059669);color:#031c12}
+.btn-ghost{background:transparent;border-color:var(--border);color:var(--text-2)}
+.btn-ghost:hover{background:var(--surface-2);color:#fff}
+
+.eula-box{background:#090f1d;border:1px solid var(--border);border-radius:10px;padding:16px;height:310px;overflow-y:auto;font-family:var(--mono);font-size:.78rem;white-space:pre-wrap;color:var(--text-2)}
+.check-row{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border);cursor:pointer;margin-top:12px}
+.check-row input{margin-top:3px;width:16px;height:16px;accent-color:var(--cyan)}
+
+.disk-card{background:var(--surface-2);border:2px solid var(--border);border-radius:12px;padding:14px 16px;cursor:pointer;transition:all .15s;display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.disk-card:hover{border-color:rgba(6,182,212,.45)}
+.disk-card.selected{border-color:var(--cyan);background:rgba(6,182,212,.1);box-shadow:0 0 0 3px rgba(6,182,212,.14)}
+.part-bar{display:flex;height:34px;border-radius:9px;overflow:hidden;border:1px solid var(--border);margin:10px 0 8px}
+.part-seg{display:flex;align-items:center;justify-content:center;font-size:.68rem;font-weight:700;font-family:var(--mono);color:#04121d;white-space:nowrap;overflow:hidden;padding:0 4px}
+.part-legend{display:flex;flex-wrap:wrap;gap:12px;font-size:.73rem;color:var(--text-2)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+
+.nic-card{background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center}
+.led{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:8px}
+.led-up{background:var(--emerald);box-shadow:0 0 8px var(--emerald)}
+.led-down{background:#475569}
+
+.pw-meter{height:6px;border-radius:999px;background:var(--surface-3);overflow:hidden;margin-top:7px}
+.pw-meter > span{display:block;height:100%;width:0%;transition:width .2s,background .2s}
+
+.summary-table{width:100%;border-collapse:collapse;font-size:.82rem}
+.summary-table td{padding:7px 10px;border-bottom:1px solid var(--border)}
+.summary-table td:first-child{color:var(--muted);width:190px;font-weight:600}
+.summary-table td:last-child{font-family:var(--mono);color:var(--text)}
+
+.progress-track{height:18px;border-radius:999px;background:var(--surface-3);overflow:hidden;border:1px solid var(--border)}
+.progress-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--cyan),var(--emerald));transition:width .35s ease}
+.milestones{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}
+.ms-item{padding:10px 12px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border);font-size:.78rem;display:flex;align-items:center;gap:8px;color:var(--muted)}
+.ms-item.active{border-color:var(--cyan);color:var(--text);font-weight:700}
+.ms-item.done{border-color:rgba(16,185,129,.45);color:var(--emerald)}
+.log-box{background:#050811;border:1px solid var(--border);border-radius:10px;padding:12px;height:210px;overflow-y:auto;font-family:var(--mono);font-size:.74rem;color:#93c5fd;white-space:pre-wrap}
+.alert-err{background:rgba(239,68,68,.14);border:1px solid rgba(239,68,68,.45);color:#fecaca;border-radius:10px;padding:12px 14px;margin-bottom:14px;font-size:.82rem}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div>
+      <div class="brand">
+        <div class="brand-mark">M</div>
+        <div>
+          <div class="brand-title">Micron OS</div>
+          <div class="brand-sub" id="verLabel">Loading...</div>
+        </div>
+      </div>
+      <ul class="steps" id="stepper">
+        <li class="step-item active" data-step="1"><span class="step-num">1</span>Welcome &amp; Hardware</li>
+        <li class="step-item" data-step="2"><span class="step-num">2</span>Licence Agreement</li>
+        <li class="step-item" data-step="3"><span class="step-num">3</span>System &amp; Region</li>
+        <li class="step-item" data-step="4"><span class="step-num">4</span>Network Interfaces</li>
+        <li class="step-item" data-step="5"><span class="step-num">5</span>Storage &amp; A/B Slots</li>
+        <li class="step-item" data-step="6"><span class="step-num">6</span>Security &amp; Review</li>
+        <li class="step-item" data-step="7"><span class="step-num">7</span>Install Appliance</li>
+      </ul>
+    </div>
+    <div class="sidebar-foot">
+      <div id="modeBadge" class="pill pill-cyan" style="margin-bottom:8px">LIVE ISO INSTALLER</div>
+      <div>A/B Dual-Slot Resilient Firewall OS<br>Apache License 2.0 · os.microninfo.com</div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <h1 id="stepTitle">Welcome to Micron OS</h1>
+        <p id="stepSub">Guided bare-metal &amp; virtual appliance installation wizard</p>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <span class="pill pill-muted" id="fwPill">Firmware: —</span>
+        <span class="pill pill-green" id="netPill">NICs: —</span>
+      </div>
+    </header>
+
+    <div class="content">
+      <div id="errorBanner" class="alert-err hidden"></div>
+
+      <!-- STEP 1: Welcome & Hardware Pre-Flight -->
+      <section id="panel-1">
+        <div class="card">
+          <h2>Detected Appliance Hardware</h2>
+          <div class="grid-4">
+            <div class="stat-box"><div class="stat-label">Processor</div><div class="stat-val" id="hwCpuCores">—</div><div class="stat-sub" id="hwCpuModel">Detecting...</div></div>
+            <div class="stat-box"><div class="stat-label">System Memory</div><div class="stat-val" id="hwRam">—</div><div class="stat-sub" id="hwRamNote">Minimum 2 GB recommended</div></div>
+            <div class="stat-box"><div class="stat-label">Boot Firmware</div><div class="stat-val" id="hwFw">—</div><div class="stat-sub">Hybrid UEFI + BIOS supported</div></div>
+            <div class="stat-box"><div class="stat-label">Storage &amp; NICs</div><div class="stat-val" id="hwIo">—</div><div class="stat-sub">Auto-discovered devices</div></div>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Pre-Flight Readiness Checks</h2>
+          <div id="preflightList" class="grid-2"></div>
+        </div>
+      </section>
+
+      <!-- STEP 2: Licence Agreement -->
+      <section id="panel-2" class="hidden">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+            <h2 style="margin:0">Micron OS Licence Agreement (EULA)</h2>
+            <span class="pill pill-cyan" id="eulaVer">v1.0</span>
+          </div>
+          <div class="eula-box" id="eulaText">Loading licence agreement...</div>
+          <label class="check-row">
+            <input type="checkbox" id="acceptEula">
+            <span><strong>I have read and accept the Micron OS Licence Agreement.</strong><br><span class="hint">No disk is touched until you confirm installation on Step 6.</span></span>
+          </label>
+        </div>
+      </section>
+
+      <!-- STEP 3: System Identity & Region -->
+      <section id="panel-3" class="hidden">
+        <div class="card">
+          <h2>Appliance Identity, Keyboard &amp; Clock</h2>
+          <div class="grid-2" style="margin-bottom:14px">
+            <div>
+              <label class="field-label" for="hostname">Appliance Hostname</label>
+              <input class="input" id="hostname" value="micron-os" maxlength="63" placeholder="micron-edge01">
+              <div class="hint">Letters, digits, and hyphens only (e.g. <code>micron-hq-fw01</code>).</div>
+            </div>
+            <div>
+              <label class="field-label" for="keymap">Keyboard Layout</label>
+              <select id="keymap">
+                <option value="us" selected>US English / International QWERTY (us)</option>
+                <option value="uk">UK English (uk)</option>
+                <option value="de">German QWERTZ (de)</option>
+                <option value="fr">French AZERTY (fr)</option>
+                <option value="es">Spanish (es)</option>
+                <option value="it">Italian (it)</option>
+                <option value="br">Portuguese / Brazilian (br)</option>
+                <option value="jp">Japanese (jp)</option>
+                <option value="pl">Polish (pl)</option>
+                <option value="se">Nordic / Swedish (se)</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="field-label" for="timezone">System Timezone</label>
+            <select id="timezone">
+              <option value="Asia/Kolkata" selected>India Standard Time — Asia/Kolkata (Default)</option>
+              <option value="UTC">Universal Coordinated Time — UTC (Recommended for SIEM)</option>
+              <option value="America/New_York">US Eastern — America/New_York</option>
+              <option value="America/Chicago">US Central — America/Chicago</option>
+              <option value="America/Los_Angeles">US Pacific — America/Los_Angeles</option>
+              <option value="Europe/London">UK — Europe/London</option>
+              <option value="Europe/Berlin">Central Europe — Europe/Berlin</option>
+              <option value="Asia/Dubai">Gulf — Asia/Dubai</option>
+              <option value="Asia/Singapore">Singapore — Asia/Singapore</option>
+              <option value="Asia/Tokyo">Japan — Asia/Tokyo</option>
+              <option value="Australia/Sydney">Australia — Australia/Sydney</option>
+            </select>
+            <div class="hint">Chrony NTP synchronization is enabled automatically on first boot.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STEP 4: Network Interfaces -->
+      <section id="panel-4" class="hidden">
+        <div class="card">
+          <h2>Detected Physical Network Interfaces</h2>
+          <div id="nicGrid" class="grid-2" style="margin-bottom:14px"></div>
+          <div class="grid-3">
+            <div>
+              <label class="field-label" for="wanIf">WAN Uplink Interface (DHCP)</label>
+              <select id="wanIf"><option value="">Leave unassigned (configure after boot)</option></select>
+            </div>
+            <div>
+              <label class="field-label" for="lanIf">LAN Management Interface (Static)</label>
+              <select id="lanIf"><option value="">Leave unassigned (configure after boot)</option></select>
+            </div>
+            <div>
+              <label class="field-label" for="lanIp">LAN Static IPv4 (/24)</label>
+              <input class="input" id="lanIp" value="10.10.10.10" placeholder="10.10.10.10">
+            </div>
+          </div>
+          <div class="hint">Optional: pre-assigning WAN &amp; LAN brings up the Web Management GUI immediately after reboot at <code>http://&lt;LAN-IP&gt;/</code>.</div>
+        </div>
+      </section>
+
+      <!-- STEP 5: Storage & A/B Dual-Slot Partitioning -->
+      <section id="panel-5" class="hidden">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+            <h2 style="margin:0">Select Target Storage Drive</h2>
+            <div style="display:flex;align-items:center;gap:10px">
+              <label for="slotSize" style="font-size:.78rem;color:var(--muted)">A/B Root Slot Size:</label>
+              <select id="slotSize" style="width:auto;padding:6px 10px">
+                <option value="8G">8 GB each</option>
+                <option value="10G" selected>10 GB each (Recommended)</option>
+                <option value="12G">12 GB each</option>
+                <option value="16G">16 GB each</option>
+                <option value="20G">20 GB each</option>
+              </select>
+            </div>
+          </div>
+          <div id="diskList"></div>
+        </div>
+        <div class="card">
+          <h2>6-Partition Hybrid GPT + A/B Failover Layout Preview</h2>
+          <div class="part-bar" id="partBar"></div>
+          <div class="part-legend" id="partLegend"></div>
+        </div>
+      </section>
+
+      <!-- STEP 6: Security & Final Review -->
+      <section id="panel-6" class="hidden">
+        <div class="grid-2">
+          <div class="card">
+            <h2>Administrator Credentials</h2>
+            <div style="margin-bottom:12px">
+              <label class="field-label" for="adminPw">Unified Password (Web GUI <code>Ministrator</code>, <code>ministrator</code>, <code>root</code>)</label>
+              <input class="input" id="adminPw" type="password" minlength="8" autocomplete="new-password" placeholder="At least 8 characters">
+              <div class="pw-meter"><span id="pwBar"></span></div>
+              <div class="hint" id="pwHint">No default password exists. Factory password <code>M1Cr0N</code> is rejected.</div>
+            </div>
+            <div style="margin-bottom:12px">
+              <label class="field-label" for="adminPw2">Confirm Password</label>
+              <input class="input" id="adminPw2" type="password" autocomplete="new-password" placeholder="Re-enter password">
+            </div>
+            <label class="check-row" style="margin-top:6px">
+              <input type="checkbox" id="installCheckin" checked>
+              <span><strong>Install check-in (os.microninfo.com)</strong><br><span class="hint">Reports Appliance ID, version, uptime, boot slot &amp; hardware once daily. Rules, logs, users &amp; keys are never sent. Toggle any time in System &rarr; Networking.</span></span>
+            </label>
+          </div>
+          <div class="card">
+            <h2>Installation Summary</h2>
+            <table class="summary-table" id="summaryTable"></table>
+            <label class="check-row" style="border-color:rgba(239,68,68,.45);background:rgba(239,68,68,.09)">
+              <input type="checkbox" id="confirmErase">
+              <span><strong style="color:#fecaca">I confirm that all existing data on the selected disk will be permanently erased</strong> and Micron OS will be installed.</span>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <!-- STEP 7: Live Installation & Completion -->
+      <section id="panel-7" class="hidden">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <h2 style="margin:0" id="instHeading">Installing Micron OS...</h2>
+            <span class="pill pill-cyan" id="instPct">0%</span>
+          </div>
+          <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+          <div class="milestones" id="milestones">
+            <div class="ms-item" data-ms="partition">1. Hybrid GPT Partitioning</div>
+            <div class="ms-item" data-ms="format">2. Formatting Filesystems</div>
+            <div class="ms-item" data-ms="slot_a">3. Deploying Root Slot A</div>
+            <div class="ms-item" data-ms="slot_b">4. Cloning Standby Slot B</div>
+            <div class="ms-item" data-ms="bootloader">5. UEFI &amp; BIOS Bootloader</div>
+            <div class="ms-item" data-ms="services">6. Hardening Services</div>
+          </div>
+          <div class="log-box" id="logBox">Waiting for installer stream...</div>
+          <div id="doneActions" class="hidden" style="margin-top:16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+            <div style="font-size:.82rem;color:var(--emerald)"><strong>Installation complete!</strong> Leave the USB drive attached until the screen turns off, then remove it before POST.</div>
+            <div style="display:flex;gap:10px">
+              <button type="button" class="btn btn-ghost" onclick="powerAction('poweroff')">Power Off</button>
+              <button type="button" class="btn btn-success" onclick="powerAction('reboot')">Reboot Appliance Now</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <footer class="footer">
+      <button type="button" class="btn btn-ghost" id="btnBack" onclick="prevStep()" disabled>&larr; Back</button>
+      <div style="font-size:.76rem;color:var(--muted)" id="footHint">Step 1 of 7</div>
+      <button type="button" class="btn btn-primary" id="btnNext" onclick="nextStep()">Continue &rarr;</button>
+    </footer>
+  </main>
+</div>
+
+<script>
+const STEP_META = {
+  1: ['Welcome to Micron OS', 'Hardware pre-flight discovery & system readiness checks'],
+  2: ['Licence Agreement', 'Review and accept the Micron OS Apache-2.0 Licence Agreement'],
+  3: ['System Identity & Region', 'Configure appliance hostname, keyboard layout, and timezone'],
+  4: ['Network Interfaces', 'Optional WAN & LAN pre-configuration from detected physical NICs'],
+  5: ['Storage & A/B Dual-Slot Layout', 'Choose the target drive and inspect the 6-partition GPT layout'],
+  6: ['Security Credentials & Review', 'Set the unified administrator password and confirm before writing'],
+  7: ['Installing Micron OS', 'Deploying dual-slot A/B image and hybrid UEFI/BIOS bootloader']
+};
+const MS_ORDER = ['partition','format','slot_a','slot_b','bootloader','services','complete'];
+let currentStep = 1;
+let sysData = null;
+let selectedDisk = '';
+let sse = null;
+
+function showError(msgs) {
+  const el = document.getElementById('errorBanner');
+  if (!msgs || !msgs.length) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+  el.innerHTML = msgs.map(m => '<div>&bull; ' + escHtml(m) + '</div>').join('');
+  el.classList.remove('hidden');
+}
+function escHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+async function boot() {
+  const res = await fetch('/api/system');
+  sysData = await res.json();
+  document.getElementById('verLabel').textContent = 'v' + sysData.version;
+  document.getElementById('fwPill').textContent = 'Firmware: ' + sysData.firmware;
+  document.getElementById('netPill').textContent = 'NICs: ' + sysData.interfaces.length;
+  if (sysData.dry_run) {
+    const mb = document.getElementById('modeBadge');
+    mb.textContent = 'PREVIEW / DRY-RUN';
+    mb.className = 'pill pill-amber';
+  }
+  document.getElementById('hwCpuCores').textContent = sysData.cpu_cores + ' Cores';
+  document.getElementById('hwCpuModel').textContent = sysData.cpu_model;
+  document.getElementById('hwRam').textContent = (sysData.ram_mb / 1024).toFixed(1) + ' GB';
+  document.getElementById('hwFw').textContent = sysData.firmware;
+  document.getElementById('hwIo').textContent = sysData.disks.length + ' Disk(s) · ' + sysData.interfaces.length + ' NIC(s)';
+  document.getElementById('eulaVer').textContent = 'v' + sysData.eula_version;
+  document.getElementById('eulaText').textContent = sysData.eula_text;
+
+  // Pre-flight checks
+  const checks = [
+    ['Processor Architecture', 'x86_64 (' + sysData.cpu_cores + ' logical cores)', true],
+    ['System Memory', (sysData.ram_mb >= 1800 ? 'Ready (' : 'Low (') + (sysData.ram_mb / 1024).toFixed(1) + ' GB)', sysData.ram_mb >= 1800],
+    ['Writable Target Storage', sysData.disks.length > 0 ? sysData.disks.length + ' drive(s) detected' : 'No writable disk found', sysData.disks.length > 0],
+    ['Network Hardware', sysData.interfaces.length > 0 ? sysData.interfaces.length + ' interface(s) detected' : 'No physical NICs found', sysData.interfaces.length > 0]
+  ];
+  document.getElementById('preflightList').innerHTML = checks.map(([t, d, ok]) =>
+    '<div class="stat-box" style="display:flex;justify-content:space-between;align-items:center"><div><div style="font-weight:700">' + escHtml(t) + '</div><div class="stat-sub">' + escHtml(d) + '</div></div><span class="pill ' + (ok ? 'pill-green' : 'pill-amber') + '">' + (ok ? 'PASS' : 'WARN') + '</span></div>'
+  ).join('');
+
+  // NICs
+  const wanSel = document.getElementById('wanIf');
+  const lanSel = document.getElementById('lanIf');
+  document.getElementById('nicGrid').innerHTML = sysData.interfaces.map(n => {
+    const opt = '<option value="' + escHtml(n.name) + '">' + escHtml(n.name) + ' (' + escHtml(n.carrier.toUpperCase()) + ', ' + escHtml(n.mac) + ')</option>';
+    wanSel.insertAdjacentHTML('beforeend', opt);
+    lanSel.insertAdjacentHTML('beforeend', opt);
+    return '<div class="nic-card"><div><span class="led ' + (n.carrier === 'up' ? 'led-up' : 'led-down') + '"></span><strong>' + escHtml(n.name) + '</strong> <span class="hint" style="margin-left:6px">' + escHtml(n.driver) + '</span><div class="hint" style="font-family:var(--mono)">' + escHtml(n.mac) + '</div></div><span class="pill ' + (n.carrier === 'up' ? 'pill-green' : 'pill-muted') + '">' + escHtml(n.carrier === 'up' ? n.speed : 'NO LINK') + '</span></div>';
+  }).join('') || '<div class="hint">No physical network interfaces detected.</div>';
+
+  // Disks
+  if (sysData.disks.length > 0) selectedDisk = sysData.disks[0].path;
+  renderDisks();
+  document.getElementById('slotSize').addEventListener('change', renderPartitionBar);
+  document.getElementById('adminPw').addEventListener('input', updatePwMeter);
+}
+
+function renderDisks() {
+  const wrap = document.getElementById('diskList');
+  wrap.innerHTML = sysData.disks.map(d =>
+    '<div class="disk-card ' + (d.path === selectedDisk ? 'selected' : '') + '" onclick="pickDisk(\'' + escHtml(d.path) + '\')">' +
+    '<div><div style="font-weight:800;font-family:var(--mono);font-size:1rem">' + escHtml(d.path) + ' <span class="pill pill-cyan" style="margin-left:6px">' + escHtml(d.type) + '</span>' +
+    (d.has_data ? ' <span class="pill pill-amber">EXISTING DATA</span>' : ' <span class="pill pill-green">CLEAN</span>') + '</div>' +
+    '<div class="hint">' + escHtml(d.model) + '</div></div>' +
+    '<div style="text-align:right"><div style="font-size:1.15rem;font-weight:800;font-family:var(--mono)">' + escHtml(d.size) + '</div><div class="hint">' + d.mib.toLocaleString() + ' MiB</div></div></div>'
+  ).join('') || '<div class="alert-err">No writable disks found. Attach a disk and reload.</div>';
+  renderPartitionBar();
+}
+
+function pickDisk(path) { selectedDisk = path; renderDisks(); }
+
+function renderPartitionBar() {
+  const disk = sysData.disks.find(d => d.path === selectedDisk);
+  const slotGb = parseInt(document.getElementById('slotSize').value, 10) || 10;
+  const totalGb = disk ? Math.max(26, disk.mib / 1024) : 64;
+  const dataGb = Math.max(2, totalGb - (0.5 + 4 + slotGb * 2));
+  const segs = [
+    ['EFI', 0.5, '#38bdf8', '512 MB'],
+    ['Swap', 4, '#a855f7', '4 GB'],
+    ['Slot A', slotGb, '#06b6d4', slotGb + ' GB'],
+    ['Slot B', slotGb, '#10b981', slotGb + ' GB'],
+    ['Data (/var/lib/micron)', dataGb, '#f59e0b', dataGb.toFixed(1) + ' GB']
+  ];
+  document.getElementById('partBar').innerHTML = segs.map(([label, gb, col]) => {
+    const pct = Math.max(6, (gb / totalGb) * 100);
+    return '<div class="part-seg" style="width:' + pct.toFixed(1) + '%;background:' + col + '">' + escHtml(label) + '</div>';
+  }).join('');
+  document.getElementById('partLegend').innerHTML = segs.map(([label, , col, sz]) =>
+    '<span><span class="dot" style="background:' + col + '"></span><strong>' + escHtml(label) + '</strong>: ' + escHtml(sz) + '</span>'
+  ).join('') + '<span><span class="dot" style="background:#64748b"></span><strong>BIOS Boot</strong>: 2 MB (ef02)</span>';
+}
+
+function updatePwMeter() {
+  const pw = document.getElementById('adminPw').value;
+  let score = 0;
+  if (pw.length >= 8) score++;
+  if (pw.length >= 12) score++;
+  if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score++;
+  if (/[0-9]/.test(pw) && /[^A-Za-z0-9]/.test(pw)) score++;
+  const bar = document.getElementById('pwBar');
+  const hint = document.getElementById('pwHint');
+  const cols = ['#ef4444','#f59e0b','#06b6d4','#10b981'];
+  const labels = ['Too weak (min 8 chars)','Fair — add symbols/numbers','Strong','Enterprise strong'];
+  bar.style.width = (score * 25) + '%';
+  bar.style.background = cols[Math.max(0, score - 1)] || '#ef4444';
+  hint.textContent = pw === 'M1Cr0N' ? 'Rejected: cannot use the published factory password.' : (pw ? labels[Math.max(0, score - 1)] : 'No default password exists.');
+}
+
+function renderSummary() {
+  const rows = [
+    ['Hostname', document.getElementById('hostname').value || 'micron-os'],
+    ['Keyboard / Timezone', document.getElementById('keymap').value + ' · ' + document.getElementById('timezone').value],
+    ['Target Storage Disk', selectedDisk || 'None'],
+    ['A/B Root Slot Size', document.getElementById('slotSize').value + ' × 2 (Active Slot A + Standby Slot B)'],
+    ['WAN / LAN Pre-Config', (document.getElementById('wanIf').value || 'Unassigned') + ' / ' + (document.getElementById('lanIf').value ? document.getElementById('lanIf').value + ' (' + document.getElementById('lanIp').value + ')' : 'Unassigned')],
+    ['Install Check-in', document.getElementById('installCheckin').checked ? 'Enabled (os.microninfo.com)' : 'Disabled (Off)']
+  ];
+  document.getElementById('summaryTable').innerHTML = rows.map(([k, v]) => '<tr><td>' + escHtml(k) + '</td><td>' + escHtml(v) + '</td></tr>').join('');
+}
+
+function goStep(n) {
+  showError([]);
+  currentStep = n;
+  for (let i = 1; i <= 7; i++) {
+    document.getElementById('panel-' + i).classList.toggle('hidden', i !== n);
+    const li = document.querySelector('.step-item[data-step="' + i + '"]');
+    li.classList.toggle('active', i === n);
+    li.classList.toggle('done', i < n);
+  }
+  document.getElementById('stepTitle').textContent = STEP_META[n][0];
+  document.getElementById('stepSub').textContent = STEP_META[n][1];
+  document.getElementById('footHint').textContent = 'Step ' + n + ' of 7';
+  document.getElementById('btnBack').disabled = (n === 1 || n === 7);
+  const nextBtn = document.getElementById('btnNext');
+  if (n === 6) {
+    renderSummary();
+    nextBtn.textContent = 'Install Micron OS Now';
+    nextBtn.className = 'btn btn-danger';
+    nextBtn.classList.remove('hidden');
+  } else if (n === 7) {
+    nextBtn.classList.add('hidden');
+  } else {
+    nextBtn.textContent = 'Continue →';
+    nextBtn.className = 'btn btn-primary';
+    nextBtn.classList.remove('hidden');
+  }
+}
+
+function prevStep() { if (currentStep > 1 && currentStep < 7) goStep(currentStep - 1); }
+
+async function nextStep() {
+  showError([]);
+  if (currentStep === 2 && !document.getElementById('acceptEula').checked) {
+    return showError(['Please accept the Micron OS Licence Agreement to continue.']);
+  }
+  if (currentStep === 5 && !selectedDisk) {
+    return showError(['Please select a target storage disk.']);
+  }
+  if (currentStep === 6) {
+    return startInstall();
+  }
+  if (currentStep < 6) goStep(currentStep + 1);
+}
+
+async function startInstall() {
+  const payload = {
+    accept_eula: document.getElementById('acceptEula').checked,
+    hostname: document.getElementById('hostname').value.trim(),
+    keymap: document.getElementById('keymap').value,
+    timezone: document.getElementById('timezone').value,
+    wan_if: document.getElementById('wanIf').value,
+    lan_if: document.getElementById('lanIf').value,
+    lan_ip: document.getElementById('lanIp').value.trim(),
+    target_disk: selectedDisk,
+    slot_size: document.getElementById('slotSize').value,
+    admin_password: document.getElementById('adminPw').value,
+    admin_password_confirm: document.getElementById('adminPw2').value,
+    install_checkin: document.getElementById('installCheckin').checked,
+    confirm_erase: document.getElementById('confirmErase').checked
+  };
+  const res = await fetch('/api/install', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  if (!res.ok || !data.ok) {
+    return showError(data.errors || ['Could not start installation.']);
+  }
+  goStep(7);
+  connectEvents();
+}
+
+function updateMilestones(phase) {
+  const idx = MS_ORDER.indexOf(phase);
+  document.querySelectorAll('.ms-item').forEach(el => {
+    const mIdx = MS_ORDER.indexOf(el.getAttribute('data-ms'));
+    el.classList.toggle('done', idx > mIdx || phase === 'complete');
+    el.classList.toggle('active', idx === mIdx && phase !== 'complete');
+  });
+}
+
+function connectEvents() {
+  const logBox = document.getElementById('logBox');
+  logBox.textContent = '';
+  if (sse) sse.close();
+  sse = new EventSource('/api/events');
+  sse.onmessage = (e) => {
+    const evt = JSON.parse(e.data);
+    if (typeof evt.percent === 'number') {
+      document.getElementById('progressFill').style.width = evt.percent + '%';
+      document.getElementById('instPct').textContent = evt.percent + '%';
+    }
+    if (evt.phase) updateMilestones(evt.phase);
+    if (evt.line) {
+      logBox.textContent += evt.line + '\n';
+      logBox.scrollTop = logBox.scrollHeight;
+    }
+    if (evt.type === 'state' && Array.isArray(evt.logs)) {
+      logBox.textContent = evt.logs.join('\n') + (evt.logs.length ? '\n' : '');
+      logBox.scrollTop = logBox.scrollHeight;
+    }
+    if (evt.type === 'complete') {
+      sse.close();
+      if (evt.exit_code === 0) {
+        document.getElementById('instHeading').textContent = 'Micron OS Installed Successfully!';
+        document.getElementById('instPct').className = 'pill pill-green';
+        document.getElementById('doneActions').classList.remove('hidden');
+      } else {
+        document.getElementById('instHeading').textContent = 'Installation Failed (Exit Code ' + evt.exit_code + ')';
+        document.getElementById('instPct').className = 'pill pill-red';
+        showError(['Installation failed. Review the log output below.']);
+        document.getElementById('btnBack').disabled = false;
+      }
+    }
+  };
+}
+
+async function powerAction(action) {
+  await fetch('/api/power', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({action})
+  });
+  document.getElementById('instHeading').textContent = action === 'reboot' ? 'Rebooting Appliance...' : 'Powering Off Appliance...';
+}
+
+boot();
+</script>
+</body>
+</html>

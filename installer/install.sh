@@ -1125,9 +1125,10 @@ EOF
 }
 EOF
     fi
-    echo "micron-os" > "$mnt/etc/hostname"
+    APPLIANCE_HOSTNAME="${HOSTNAME:-micron-os}"
+    echo "$APPLIANCE_HOSTNAME" > "$mnt/etc/hostname"
     if [ -f "$mnt/etc/hosts" ]; then
-        sed -i 's/127\.0\.1\.1.*/127.0.1.1 micron-os/g' "$mnt/etc/hosts" || echo "127.0.1.1 micron-os" >> "$mnt/etc/hosts"
+        sed -i "s/127\.0\.1\.1.*/127.0.1.1 ${APPLIANCE_HOSTNAME}/g" "$mnt/etc/hosts" || echo "127.0.1.1 ${APPLIANCE_HOSTNAME}" >> "$mnt/etc/hosts"
     fi
 done
 

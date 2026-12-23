@@ -12,11 +12,18 @@ if [ -t 0 ] && [ -t 1 ] && [ -z "${SSH_ORIGINAL_COMMAND:-}" ] && [ -x /usr/local
         # If booted from ISO with 'micron.installer=1', 'micron.autoinstall=1' or 'micron.kickstart', launch installer
         if grep -E -q "micron\.(installer|autoinstall|kickstart|ks)" /proc/cmdline 2>/dev/null || [ -f /run/live/medium/micron-kickstart.cfg ]; then
             while true; do
-                if [ -x /usr/local/micron/installer/install.sh ]; then
+                INSTALLER_CMD="/usr/local/micron/installer/install.sh"
+                if grep -q "micron\.gui=1" /proc/cmdline 2>/dev/null \
+                    && ! grep -E -q "micron\.(text|autoinstall|kickstart|ks)" /proc/cmdline 2>/dev/null \
+                    && [ ! -f /run/live/medium/micron-kickstart.cfg ] \
+                    && [ -x /usr/local/micron/installer/gui/launch.sh ]; then
+                    INSTALLER_CMD="/usr/local/micron/installer/gui/launch.sh"
+                fi
+                if [ -x "${INSTALLER_CMD}" ]; then
                     if [ "${EUID:-$(id -u)}" -eq 0 ]; then
-                        /usr/local/micron/installer/install.sh || true
+                        "${INSTALLER_CMD}" || true
                     elif command -v sudo >/dev/null 2>&1; then
-                        sudo /usr/local/micron/installer/install.sh || true
+                        sudo "${INSTALLER_CMD}" || true
                     fi
                 fi
                 echo ""

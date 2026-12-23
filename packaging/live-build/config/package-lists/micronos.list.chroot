@@ -42,6 +42,15 @@ nano
 vim-tiny
 dialog
 whiptail
+# Lightweight Graphical Installer Kiosk (X11 + Openbox + Chromium)
+xserver-xorg-core
+xserver-xorg-video-vesa
+xserver-xorg-video-fbdev
+xserver-xorg-input-libinput
+xinit
+openbox
+chromium
+fonts-dejavu-core
 openssh-server
 sudo
 user-setup
