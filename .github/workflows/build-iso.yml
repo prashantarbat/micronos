@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: Apache-2.0
+name: Build ISO
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Optional version override (e.g. 1.0.0). Leave empty to use VERSION file."
+        required: false
+        default: ""
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-iso:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout Micron OS
+        uses: actions/checkout@v4
+
+      - name: Free runner disk space for live-build
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          df -h
+
+      - name: Install live-build and ISO toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            live-build debootstrap squashfs-tools xorriso isolinux syslinux-common \
+            grub-pc-bin grub-efi-amd64-bin mtools dosfstools zstd rsync \
+            composer php-cli php-intl php-mbstring php-sqlite3 php-curl php-xml
+
+      - name: Prepare output directory and build ISO
+        run: |
+          mkdir -p "${RUNNER_TEMP}/iso-out"
+          VERSION_ARG="--no-bump"
+          if [ -n "${{ github.event.inputs.version }}" ]; then
+            VERSION_ARG="--version ${{ github.event.inputs.version }}"
+          elif [[ "${GITHUB_REF_TYPE}" == "tag" && "${GITHUB_REF_NAME}" == v* ]]; then
+            VERSION_ARG="--version ${GITHUB_REF_NAME#v}"
+          fi
+          sudo MICRONOS_REPO_DIR="${GITHUB_WORKSPACE}" \
+               MICRONOS_OUTPUT_DIR="${RUNNER_TEMP}/iso-out" \
+               MICRONOS_BUILD_DIR="${RUNNER_TEMP}/micronos-builder" \
+               bash packaging/rebuild_iso.sh ${VERSION_ARG}
+          ls -lh "${RUNNER_TEMP}/iso-out"
+
+      - name: Upload ISO and Checksums Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: micronos-iso-${{ github.run_number }}
+          path: |
+            ${{ runner.temp }}/iso-out/micronos-*.iso
+            ${{ runner.temp }}/iso-out/micronos-*.checksums.txt
+          retention-days: 14
+
+      - name: Publish Release Assets (on v* tags)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            "${RUNNER_TEMP}/iso-out"/micronos-*.iso \
+            "${RUNNER_TEMP}/iso-out"/micronos-*.checksums.txt \
+            --title "Micron OS ${GITHUB_REF_NAME}" \
+            --notes-file docs/RELEASE_NOTES_1.0.0.md \
+            --draft
