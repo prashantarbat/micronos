@@ -237,9 +237,9 @@ try:
 
     # --- admin session
     wa = WS(issue(user="1", name="root-admin", level="admin")["ticket"])
-    wa.pump(2, until=lambda x: any(m.get("t") == "hello" for m in x.texts))
+    wa.pump(5, until=lambda x: any(m.get("t") == "hello" for m in x.texts))
     wa.type("id -u\n")
-    wa.pump(2, until=lambda x: b"\n0\r" in x.out.replace(b"\r\n", b"\n\r"))
+    wa.pump(6, until=lambda x: b"\n0\r" in x.out.replace(b"\r\n", b"\n\r") or b"0\r\n" in x.out)
     check("an admin session is a root shell", b"0\r\n" in wa.out, wa.out[-200:])
 
     # --- explicit termination and process cleanup

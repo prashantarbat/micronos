@@ -1777,4 +1777,56 @@ class Firewall extends BaseController
         return redirect()->back()
             ->with('success', "Import complete: {$imported} service groups created, {$updated} service groups updated.");
     }
+
+    /**
+     * GET /firewall/rules/counters — live per-rule packet & byte hit counts
+     * from `micrond` (`firewall.counters`), with deterministic dev-mode mock.
+     */
+    public function counters()
+    {
+        if ($this->ipc->isMock()) {
+            $db    = \Config\Database::connect();
+            $rules = $db->table('firewall_rules')->select('id, name')->get()->getResultArray();
+            $byComment = [];
+            $counters  = [];
+            foreach ($rules as $idx => $r) {
+                $pkts = ($idx + 1) * 142;
+                $bytes = $pkts * 512;
+                $comment = (string) ($r['id'] ?? '');
+                $counters[] = [
+                    'table'   => 'filter',
+                    'chain'   => 'forward',
+                    'handle'  => $idx + 10,
+                    'comment' => $comment,
+                    'packets' => $pkts,
+                    'bytes'   => $bytes,
+                ];
+                if ($comment !== '') {
+                    $byComment[$comment] = ['packets' => $pkts, 'bytes' => $bytes];
+                }
+            }
+
+            return $this->response->setJSON([
+                'success'    => true,
+                'status'     => 'ok',
+                'mock'       => true,
+                'counters'   => $counters,
+                'by_comment' => $byComment,
+            ]);
+        }
+
+        $res = $this->ipc->call('firewall.counters');
+        $r   = $res['result'] ?? null;
+        if (is_array($r)) {
+            return $this->response->setJSON($r);
+        }
+
+        return $this->response->setStatusCode(503)->setJSON([
+            'success'    => false,
+            'status'     => 'error',
+            'message'    => (string) ($res['error'] ?? 'Daemon unavailable'),
+            'counters'   => [],
+            'by_comment' => [],
+        ]);
+    }
 }

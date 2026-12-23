@@ -96,6 +96,7 @@ $routes->group('firewall', ['filter' => 'permission:firewall.rules.view'], funct
     $r->post('rules/apply', 'Firewall::apply', ['filter' => 'permission:firewall.rules.apply']);
     $r->post('rules/reorder', 'Firewall::reorder', ['filter' => 'permission:firewall.rules.reorder']);
     $r->get('rules/nftables-preview', 'Firewall::nftablesPreview', ['filter' => 'permission:firewall.rules.view']);
+    $r->get('rules/counters', 'Firewall::counters', ['filter' => 'permission:firewall.rules.view']);
 
     // Policies
     $r->post('policies/store', 'Firewall::storePolicy', ['filter' => 'permission:firewall.rules.edit']);

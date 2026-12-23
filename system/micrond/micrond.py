@@ -817,7 +817,7 @@ RPC_READ_METHODS = frozenset({
     "system.rpc_methods", "system.package_list",
     "database.health", "storage.health",
     "interface.list", "interface.dynamic_dns", "interface.status",
-    "firewall.status", "firewall.list_rules", "nat.list", "route.table",
+    "firewall.status", "firewall.list_rules", "firewall.counters", "nat.list", "route.table",
     "vpn.wireguard.status", "vpn.wireguard.pubkey", "vpn.ipsec.status",
     "vpn.openvpn.status",
     "webfilter.status", "webfilter.access_log", "webfilter.av.status",
@@ -4010,6 +4010,57 @@ class RpcHandler(NetworkMixin, OpsMixin, ToolkitMixin):
     async def rpc_firewall_status(self, params: Dict[str, Any]) -> Dict[str, Any]:
         res = subprocess.run(["nft", "list", "ruleset"], capture_output=True, text=True)
         return {"ruleset": res.stdout, "status": "active" if res.returncode == 0 else "error"}
+
+    async def rpc_firewall_counters(self, params: Dict[str, Any]) -> Dict[str, Any]:
+        """Return live per-rule packet and byte hit counters from `nft -j list ruleset`."""
+        try:
+            res = subprocess.run(["nft", "-j", "list", "ruleset"], capture_output=True, text=True, timeout=5)
+        except FileNotFoundError:
+            return {"success": True, "status": "simulated", "counters": [], "by_comment": {}}
+        except Exception as exc:
+            return {"success": False, "status": "error", "message": str(exc), "counters": [], "by_comment": {}}
+
+        if res.returncode != 0:
+            return {"success": False, "status": "error", "message": (res.stderr or "nft failed").strip(), "counters": [], "by_comment": {}}
+
+        try:
+            payload = strict_json_loads(res.stdout or "{}")
+        except ValueError:
+            return {"success": False, "status": "error", "message": "invalid nft JSON output", "counters": [], "by_comment": {}}
+
+        counters: List[Dict[str, Any]] = []
+        by_comment: Dict[str, Dict[str, int]] = {}
+        for item in payload.get("nftables", []):
+            rule = item.get("rule") if isinstance(item, dict) else None
+            if not isinstance(rule, dict):
+                continue
+            packets = None
+            nbytes = None
+            for expr in rule.get("expr", []) or []:
+                if isinstance(expr, dict) and "counter" in expr and isinstance(expr["counter"], dict):
+                    packets = int(expr["counter"].get("packets", 0))
+                    nbytes = int(expr["counter"].get("bytes", 0))
+                    break
+            if packets is None:
+                continue
+            comment = str(rule.get("comment") or "")
+            entry = {
+                "table": str(rule.get("table") or ""),
+                "chain": str(rule.get("chain") or ""),
+                "handle": int(rule.get("handle") or 0),
+                "comment": comment,
+                "packets": packets,
+                "bytes": nbytes,
+            }
+            counters.append(entry)
+            if comment:
+                prev = by_comment.get(comment, {"packets": 0, "bytes": 0})
+                by_comment[comment] = {
+                    "packets": prev["packets"] + packets,
+                    "bytes": prev["bytes"] + nbytes,
+                }
+
+        return {"success": True, "status": "ok", "counters": counters, "by_comment": by_comment}
 
     # ------------------ VPN: WireGuard Methods ------------------
     async def rpc_vpn_wireguard_sync(self, params: Dict[str, Any]) -> Dict[str, Any]:
