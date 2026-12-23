@@ -22,9 +22,15 @@ class InstallerGuiTest(unittest.TestCase):
     def test_index_html_exists_and_is_self_contained(self) -> None:
         html = INDEX_PATH.read_text(encoding="utf-8")
         self.assertIn("Micron OS", html)
+        self.assertIn("Ministrator Credentials", html)
+        self.assertIn("Switch to CLI Installer", html)
+        self.assertIn("Review &amp; Confirm", html)
+        self.assertIn("Add OPT / Other Interface", html)
+        self.assertNotIn("installCheckin", html)
         self.assertIn("/api/system", html)
         self.assertIn("/api/install", html)
         self.assertIn("/api/events", html)
+        self.assertIn("/api/fallback-cli", html)
         self.assertNotIn("https://cdn.", html)
 
     def test_discover_system_info_dry_run_shape(self) -> None:
@@ -45,9 +51,13 @@ class InstallerGuiTest(unittest.TestCase):
             "admin_password": "M1Cr0N",
             "admin_password_confirm": "M1Cr0N",
             "confirm_erase": False,
+            "network_interfaces": [
+                {"role": "WAN", "device": "enp1s0", "mode": "static", "ip": "999.1.1.1", "cidr": "24"},
+                {"role": "OPT1", "device": "enp1s0", "mode": "dhcp"},
+            ],
         }
         errs = gui_server.validate_install_payload(bad, disks)
-        self.assertGreaterEqual(len(errs), 5)
+        self.assertGreaterEqual(len(errs), 7)
 
         good = {
             "accept_eula": True,
@@ -58,20 +68,25 @@ class InstallerGuiTest(unittest.TestCase):
             "slot_size": "10G",
             "admin_password": "StrongPassword!2026",
             "admin_password_confirm": "StrongPassword!2026",
-            "install_checkin": True,
             "confirm_erase": True,
-            "wan_if": "enp1s0",
-            "lan_if": "enp2s0",
-            "lan_ip": "10.10.10.10",
+            "network_interfaces": [
+                {"role": "WAN", "device": "enp1s0", "mode": "static", "ip": "203.0.113.10", "cidr": "30", "gateway": "203.0.113.9"},
+                {"role": "LAN", "device": "enp2s0", "mode": "static", "ip": "10.10.10.10", "cidr": "24"},
+                {"role": "OPT1", "device": "enp3s0", "mode": "static", "ip": "172.16.50.1", "cidr": "22"},
+            ],
         }
         self.assertEqual(gui_server.validate_install_payload(good, disks), [])
 
         ks = gui_server.build_kickstart_content(good)
         self.assertIn('ACCEPT_EULA="yes"', ks)
+        self.assertIn('INSTALL_CHECKIN="yes"', ks)
         self.assertIn("HOSTNAME=micron-hq-01", ks)
         self.assertIn("TARGET_DISK=/dev/nvme0n1", ks)
         self.assertIn("WAN_IF=enp1s0", ks)
         self.assertIn("LAN_IF=enp2s0", ks)
+        self.assertIn("NET_INTERFACES_JSON=", ks)
+        self.assertIn("OPT1", ks)
+        self.assertIn("172.16.50.1", ks)
 
     def test_progress_line_parser_tracks_milestones_and_rsync(self) -> None:
         phase, pct = gui_server.parse_progress_line(

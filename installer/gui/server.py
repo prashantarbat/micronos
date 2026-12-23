@@ -13,6 +13,7 @@ over Server-Sent Events (SSE).
 from __future__ import annotations
 
 import argparse
+import ipaddress
 import json
 import os
 import platform
@@ -121,22 +122,64 @@ def validate_install_payload(payload: dict[str, Any], disks: list[dict[str, Any]
     pw = str(payload.get("admin_password") or "")
     pw_confirm = str(payload.get("admin_password_confirm") or "")
     if len(pw) < 8:
-        errors.append("Administrator password must be at least 8 characters.")
+        errors.append("Ministrator password must be at least 8 characters.")
     elif pw == "M1Cr0N":
-        errors.append("Administrator password must not be the published factory password.")
+        errors.append("Ministrator password must not be the published factory password.")
     elif ":" in pw or "\n" in pw or "\r" in pw:
-        errors.append("Administrator password must not contain ':' or line breaks.")
+        errors.append("Ministrator password must not contain ':' or line breaks.")
     elif pw != pw_confirm:
-        errors.append("Administrator passwords do not match.")
+        errors.append("Ministrator passwords do not match.")
 
     if not payload.get("confirm_erase"):
         errors.append("Please confirm that existing data on the selected disk may be erased.")
 
-    lan_ip = str(payload.get("lan_ip") or "").strip()
-    if lan_ip and not re.match(r"^(\d{1,3}\.){3}\d{1,3}$", lan_ip):
-        errors.append("LAN IPv4 address format is invalid.")
+    # Validate comprehensive network interface assignments (WAN / LAN / OPT*)
+    net_ifaces = payload.get("network_interfaces")
+    if isinstance(net_ifaces, list):
+        used_devs: set[str] = set()
+        for idx, entry in enumerate(net_ifaces):
+            if not isinstance(entry, dict):
+                continue
+            role = str(entry.get("role") or f"OPT{idx + 1}").strip().upper()
+            dev = str(entry.get("device") or "").strip()
+            mode = str(entry.get("mode") or "dhcp").strip().lower()
+            if not dev:
+                continue
+            if not re.match(r"^[a-zA-Z0-9_.:-]{1,32}$", dev):
+                errors.append(f"Interface {role}: invalid device name '{dev}'.")
+                continue
+            if dev in used_devs:
+                errors.append(f"Physical interface '{dev}' is assigned more than once.")
+            used_devs.add(dev)
+            if mode not in ("dhcp", "static"):
+                errors.append(f"Interface {role} ({dev}): mode must be 'dhcp' or 'static'.")
+                continue
+            if mode == "static":
+                ip_str = str(entry.get("ip") or "").strip()
+                cidr_raw = str(entry.get("cidr") or "24").strip().lstrip("/")
+                try:
+                    cidr = int(cidr_raw)
+                    if cidr < 1 or cidr > 32:
+                        raise ValueError("out of range")
+                    ipaddress.IPv4Interface(f"{ip_str}/{cidr}")
+                except Exception:
+                    errors.append(f"Interface {role} ({dev}): invalid static IPv4/CIDR '{ip_str}/{cidr_raw}'.")
+                gw = str(entry.get("gateway") or "").strip()
+                if gw:
+                    try:
+                        ipaddress.IPv4Address(gw)
+                    except Exception:
+                        errors.append(f"Interface {role} ({dev}): invalid gateway IPv4 '{gw}'.")
+    else:
+        lan_ip = str(payload.get("lan_ip") or "").strip()
+        if lan_ip and not re.match(r"^(\d{1,3}\.){3}\d{1,3}$", lan_ip):
+            errors.append("LAN IPv4 address format is invalid.")
 
     return errors
+
+
+def _cidr_to_netmask(cidr: int) -> str:
+    return str(ipaddress.IPv4Network(f"0.0.0.0/{cidr}", strict=False).netmask)
 
 
 def build_kickstart_content(payload: dict[str, Any]) -> str:
@@ -152,20 +195,54 @@ def build_kickstart_content(payload: dict[str, Any]) -> str:
         f"SLOT_SIZE={shlex.quote(slot_size)}",
         f"TARGET_DISK={shlex.quote(str(payload.get('target_disk') or '').strip())}",
         f"ADMIN_PW={shlex.quote(str(payload.get('admin_password') or ''))}",
-        f"INSTALL_CHECKIN={shlex.quote('yes' if payload.get('install_checkin', True) else 'no')}",
+        'INSTALL_CHECKIN="yes"',
         'REBOOT="no"',
     ]
 
-    wan_if = str(payload.get("wan_if") or "").strip()
-    lan_if = str(payload.get("lan_if") or "").strip()
-    lan_ip = str(payload.get("lan_ip") or "10.10.10.10").strip()
-    lan_netmask = str(payload.get("lan_netmask") or "255.255.255.0").strip()
-    if wan_if:
-        lines.append(f"WAN_IF={shlex.quote(wan_if)}")
-    if lan_if:
-        lines.append(f"LAN_IF={shlex.quote(lan_if)}")
-        lines.append(f"LAN_IP={shlex.quote(lan_ip)}")
-        lines.append(f"LAN_NETMASK={shlex.quote(lan_netmask)}")
+    net_ifaces = payload.get("network_interfaces")
+    normalized: list[dict[str, Any]] = []
+    if isinstance(net_ifaces, list):
+        for entry in net_ifaces:
+            if not isinstance(entry, dict):
+                continue
+            dev = str(entry.get("device") or "").strip()
+            if not dev:
+                continue
+            role = str(entry.get("role") or "OPT").strip().upper()
+            mode = str(entry.get("mode") or "dhcp").strip().lower()
+            item: dict[str, Any] = {"role": role, "device": dev, "mode": mode}
+            if mode == "static":
+                cidr = int(str(entry.get("cidr") or "24").strip().lstrip("/"))
+                item["ip"] = str(entry.get("ip") or "").strip()
+                item["cidr"] = cidr
+                item["netmask"] = _cidr_to_netmask(cidr)
+                gw = str(entry.get("gateway") or "").strip()
+                if gw:
+                    item["gateway"] = gw
+            normalized.append(item)
+
+    if normalized:
+        wan = next((i for i in normalized if i["role"] == "WAN"), None)
+        lan = next((i for i in normalized if i["role"] == "LAN"), None)
+        if wan:
+            lines.append(f"WAN_IF={shlex.quote(wan['device'])}")
+        if lan:
+            lines.append(f"LAN_IF={shlex.quote(lan['device'])}")
+            if lan["mode"] == "static":
+                lines.append(f"LAN_IP={shlex.quote(lan['ip'])}")
+                lines.append(f"LAN_NETMASK={shlex.quote(lan['netmask'])}")
+        lines.append(f"NET_INTERFACES_JSON={shlex.quote(json.dumps(normalized))}")
+    else:
+        wan_if = str(payload.get("wan_if") or "").strip()
+        lan_if = str(payload.get("lan_if") or "").strip()
+        lan_ip = str(payload.get("lan_ip") or "10.10.10.10").strip()
+        lan_netmask = str(payload.get("lan_netmask") or "255.255.255.0").strip()
+        if wan_if:
+            lines.append(f"WAN_IF={shlex.quote(wan_if)}")
+        if lan_if:
+            lines.append(f"LAN_IF={shlex.quote(lan_if)}")
+            lines.append(f"LAN_IP={shlex.quote(lan_ip)}")
+            lines.append(f"LAN_NETMASK={shlex.quote(lan_netmask)}")
 
     return "\n".join(lines) + "\n"
 
@@ -572,6 +649,23 @@ def make_handler(manager: InstallJobManager, dry_run: bool = False) -> type[Base
                 self._send_json(HTTPStatus.ACCEPTED, {"ok": True, "message": "Installation started."})
                 return
 
+            if parsed.path == "/api/fallback-cli":
+                if manager.running:
+                    self._send_json(HTTPStatus.CONFLICT, {"ok": False, "error": "Cannot switch to CLI while installation is running."})
+                    return
+                self._send_json(HTTPStatus.OK, {"ok": True, "dry_run": dry_run or platform.system() != "Linux"})
+                if not dry_run and platform.system() == "Linux":
+                    def _trigger_cli() -> None:
+                        time.sleep(0.4)
+                        try:
+                            Path("/tmp/micron-fallback-cli").write_text("1\n", encoding="utf-8")
+                        except OSError:
+                            pass
+                        subprocess.run(["pkill", "-TERM", "-f", "xinit"], check=False)
+                        os._exit(0)
+                    threading.Thread(target=_trigger_cli, daemon=True).start()
+                return
+
             if parsed.path == "/api/power":
                 action = str(payload.get("action") or "").strip().lower()
                 if action not in ("reboot", "poweroff"):
@@ -603,7 +697,8 @@ def main() -> int:
 
     manager = InstallJobManager(dry_run=args.dry_run)
     server = ThreadingHTTPServer((args.host, args.port), make_handler(manager, dry_run=args.dry_run))
-    print(f"Micron OS Graphical Installer listening on http://{args.host}:{args.port}/", flush=True)
+    display_host = "127.0.0.1" if args.host == "0.0.0.0" else args.host
+    print(f"Micron OS Graphical Installer listening on http://{display_host}:{args.port}/ (bound to {args.host})", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

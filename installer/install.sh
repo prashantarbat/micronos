@@ -1083,7 +1083,41 @@ EOF
         echo -e "${YELLOW}[Kickstart] LAN interface '${LAN_IF}' is not present on this hardware; leaving LAN unassigned (assign it from console option 1).${NC}"
     fi
 
-    if [ "$KICKSTART_MODE" -eq 1 ] && [ -n "$WAN_IF_DEV" ]; then
+    if [ "$KICKSTART_MODE" -eq 1 ] && [ -n "${NET_INTERFACES_JSON:-}" ] && command -v python3 >/dev/null 2>&1; then
+        python3 - "$mnt/etc/network/interfaces" "$mnt/etc/micron/network_init.json" "$NET_INTERFACES_JSON" << 'NETPY'
+import json, sys
+if_path, init_path, raw_json = sys.argv[1], sys.argv[2], sys.argv[3]
+items = json.loads(raw_json)
+lines = ["auto lo", "iface lo inet loopback", ""]
+wan_dev, lan_dev = "", ""
+for item in items:
+    dev = str(item.get("device") or "").strip()
+    role = str(item.get("role") or "OPT").strip().upper()
+    mode = str(item.get("mode") or "dhcp").strip().lower()
+    if not dev:
+        continue
+    if role == "WAN" and not wan_dev:
+        wan_dev = dev
+    if role == "LAN" and not lan_dev:
+        lan_dev = dev
+    lines.append(f"# {role}")
+    lines.append(f"auto {dev}")
+    lines.append(f"allow-hotplug {dev}")
+    if mode == "static" and item.get("ip"):
+        cidr = int(item.get("cidr") or 24)
+        lines.append(f"iface {dev} inet static")
+        lines.append(f"    address {item['ip']}/{cidr}")
+        if item.get("gateway"):
+            lines.append(f"    gateway {item['gateway']}")
+    else:
+        lines.append(f"iface {dev} inet dhcp")
+    lines.append("")
+with open(if_path, "w", encoding="utf-8") as fh:
+    fh.write("\n".join(lines))
+with open(init_path, "w", encoding="utf-8") as fh:
+    json.dump({"wan_interface": wan_dev, "lan_interface": lan_dev, "interfaces": items, "configured": True}, fh, indent=2)
+NETPY
+    elif [ "$KICKSTART_MODE" -eq 1 ] && [ -n "$WAN_IF_DEV" ]; then
         cat << EOF > "$mnt/etc/network/interfaces"
 auto lo
 iface lo inet loopback

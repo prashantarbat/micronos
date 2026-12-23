@@ -83,9 +83,11 @@ esac
 EOF
 chmod 0755 "${XINITRC}"
 
-# Launch X11 kiosk; if X fails to initialize (unsupported GPU), fall back to console installer
-if ! xinit "${XINITRC}" -- :0 vt1 -nolisten tcp >/var/log/micron-gui-xorg.log 2>&1; then
-    echo "X11 failed to initialize — falling back to Micron OS Console Installer..."
+# Launch X11 kiosk; if X fails to initialize (unsupported GPU) or operator chose CLI fallback, launch console installer
+rm -f /tmp/micron-fallback-cli
+if ! xinit "${XINITRC}" -- :0 vt1 -nolisten tcp >/var/log/micron-gui-xorg.log 2>&1 || [ -f /tmp/micron-fallback-cli ]; then
+    rm -f /tmp/micron-fallback-cli
+    echo "Switching to Micron OS CLI Console Installer..."
     cleanup
     trap - EXIT
     exec bash "${INSTALLER_SH}" "$@"
