@@ -111,12 +111,14 @@ The captive portal data plane is compiled by `App\Libraries\CaptiveCompiler` int
 ### Kernel Sets Definition
 ```nftables
 table inet filter {
-    # Authorized devices (MAC & IPv4 with automatic kernel timeout)
-    set captive_auth_mac_zone1 {
+    # Authorized devices (MAC & IPv4 with automatic kernel timeout;
+    # enforced by micrond.py `captive.authorize`, `captive.revoke`,
+    # and `captive.watchdog_sync` via `micron-captive-watchdog.timer`)
+    set captive_mac_zone1 {
         type ether_addr
         flags timeout
     }
-    set captive_auth_ip_zone1 {
+    set captive_ip_zone1 {
         type ipv4_addr
         flags timeout
     }

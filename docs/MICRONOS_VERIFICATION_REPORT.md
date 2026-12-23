@@ -1,5 +1,7 @@
 # MicronOS Verification Report — 2026-10-14 — Completion pass
 
+> **1.0.0 Addendum:** Since this 2026-10-14 baseline, Micron OS has reached `VERSION` **1.0.0** with **224** `micrond` RPC handlers (`0` called-but-not-implemented), **127** migrations (through `000164`), **HA Sync to Peer** (`HaConfigSync`), **Diagnostic Toolkit Web UI + RBAC + `microctl diag`**, **Captive Portal watchdog + timer**, **live `nftables` per-rule hit counters**, **Prometheus `/metrics`**, **Connector Platform Phase 2**, **A/B slot RPCs + switcher**, **opt-in Management HTTPS (8443)**, and **Micron Central fleet agent**, all passing **3/3 green** on GitHub Actions CI (Ubuntu 24.04 + PHP 8.4 + Python 3.12).
+
 **Author:** Prashant Arbat · **Project:** https://github.com/prashantarbat/micronos
 **Scope:** IPC/RPC ⇄ Web UI ⇄ CLI alignment, removal of fabricated data, security
 fixes, shared UI components, console CLI, plugin menu integration, tests and docs.

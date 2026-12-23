@@ -1,6 +1,6 @@
 # MicronOS — Diagnostic & Network Utility Toolkit Specification
 
-**Document type:** Feature specification
+**Document type:** Feature specification (**Implemented in v1.0.0:** daemon RPCs, Web UI `Diagnostics > Advanced Toolkit`, RBAC migration `000161`, 14 `/diag/*` routes, `microctl diag` CLI, and `DiagnosticToolkitTest`)
 **Scope:** first-class network/security utilities (telnet, nmap, mtr, whois/dig, arping,
 socket list, TLS probe, HTTP probe, iperf3) with menus, RBAC, RPC, CLI and tests.
 **Companion:** [MICRONOS_COMPLETION_PROGRAMME.md](MICRONOS_COMPLETION_PROGRAMME.md) §4 W4,
