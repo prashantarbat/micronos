@@ -661,9 +661,10 @@
             <strong style="color:var(--text-primary); font-size:0.875rem;">Cron &amp; Automated Sync</strong>
           </div>
           <p style="font-size:0.78rem; color:var(--text-secondary); line-height:1.55; margin-bottom:10px;">
-            Automate nightly snapshots by setting up a cron job under <a href="<?= base_url('cron') ?>" style="color:var(--color-cyan); text-decoration:none;">System Cron</a> executing <code style="color:var(--color-cyan);">php spark backup:run</code> with automated offsite transport.
+            Automate encrypted nightly snapshots with automatic retention under <a href="<?= base_url('cron') ?>" style="color:var(--color-cyan); text-decoration:none;">System Cron</a> using a <code style="color:var(--color-cyan);">0600</code> passphrase file:<br>
+            <code style="color:var(--color-cyan); font-size:0.74rem;">php spark backup:create --encrypt --passphrase-file /etc/micron/backup.passphrase --retain 14</code>
           </p>
-          <span class="mno-obj-chip mno-obj-chip-success">Automated Offsite</span>
+          <span class="mno-obj-chip mno-obj-chip-success">AES-256 + Retention</span>
         </div>
       </div>
     </div>

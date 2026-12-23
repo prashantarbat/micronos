@@ -8,6 +8,19 @@ All notable changes to Micron OS are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Live `nftables` per-rule packet and byte hit counters (`firewall.counters`
+  RPC, `GET /firewall/rules/counters`, and live Firewall UI refresh via
+  `MicronScheduler.fetch`).
+- Opt-in **Micron Central** multi-branch fleet agent (`000164`,
+  `App\Libraries\MicronCentral`, `php spark central`, `microctl central`,
+  `micron-central.{service,timer}`, System Settings UI, and architecture spec).
+- A/B root boot slot RPCs (`system.slot_status`, `system.slot_switch`), System
+  Updates standby slot switcher, and `microctl slot` / `microctl update` CLIs.
+- Opt-in Management HTTPS proxy template (`system/micron-gui-https.conf` on
+  port `8443`) and live apply RPCs (`system.gui_https_apply`,
+  `system.central_timer_apply`) wired to System Settings (`000163`).
+- Automated Captive Portal session watchdog timer (`micron-captive-watchdog.timer`,
+  `microctl captive watchdog-sync`, `captive.watchdog_sync` RPC).
 - Diagnostic Toolkit Web UI (`Diagnostics > Advanced Toolkit`), fine-grained
   RBAC migration (`000161`: `diag.telnet`, `diag.scan`, `diag.tls`, `diag.http`,
   `diag.iperf`), 14 `/diag/*` endpoints, and `microctl diag` CLI subcommands.
