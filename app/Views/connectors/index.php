@@ -133,4 +133,46 @@
   </div>
 </div>
 
+<div class="card card-glass animate-in" style="padding:20px;">
+  <div style="font-weight:700; font-size:0.95rem; color:var(--text-primary); margin-bottom:12px;">
+    Recent Sync History
+  </div>
+  <div style="overflow-x:auto;">
+    <table class="iface-table">
+      <thead>
+        <tr>
+          <th>Timestamp</th>
+          <th>Instance</th>
+          <th>Status</th>
+          <th>Items Synced</th>
+          <th>Duration</th>
+          <th>Message</th>
+        </tr>
+      </thead>
+      <tbody>
+        <?php if ($recentLogs === []): ?>
+          <tr><td colspan="6" style="color:var(--text-muted);">No connector sync runs recorded yet. Click <strong>Sync Now</strong> on an instance or run <code>microctl connectors sync --all</code>.</td></tr>
+        <?php else: ?>
+          <?php foreach ($recentLogs as $log): ?>
+            <tr>
+              <td style="font-family:var(--font-mono); font-size:0.78rem; color:var(--text-secondary);"><?= esc((string) ($log['created_at'] ?? '')) ?></td>
+              <td style="font-family:var(--font-mono); font-size:0.78rem;"><?= esc((string) ($log['instance_id'] ?? '')) ?></td>
+              <td>
+                <?php if (($log['status'] ?? '') === 'ok'): ?>
+                  <span class="badge badge-success">OK</span>
+                <?php else: ?>
+                  <span class="badge badge-warning"><?= esc(strtoupper((string) ($log['status'] ?? 'ERR'))) ?></span>
+                <?php endif; ?>
+              </td>
+              <td style="font-family:var(--font-mono);"><?= number_format((int) ($log['items_synced'] ?? 0)) ?></td>
+              <td style="font-family:var(--font-mono); font-size:0.78rem;"><?= (int) ($log['duration_ms'] ?? 0) ?> ms</td>
+              <td style="color:var(--text-secondary);"><?= esc((string) ($log['message'] ?? '')) ?></td>
+            </tr>
+          <?php endforeach; ?>
+        <?php endif; ?>
+      </tbody>
+    </table>
+  </div>
+</div>
+
 <?= $this->endSection() ?>

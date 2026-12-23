@@ -614,6 +614,20 @@ switch ($cmd) {
             }
         }));
 
+    case 'connectors':
+        $sub = $args[1] ?? 'list';
+        if ($sub === 'list') {
+            exit(micron_spark($root, ['micron:connector-sync', '--list']) === 0 ? 0 : MICRON_EXIT_FAILED);
+        }
+        if ($sub === 'sync') {
+            $target = $args[2] ?? '';
+            if ($target === '') {
+                micron_fail_usage('microctl connectors sync <connector-id|--all>');
+            }
+            exit(micron_spark($root, ['micron:connector-sync', $target]) === 0 ? 0 : MICRON_EXIT_FAILED);
+        }
+        micron_fail_usage('microctl connectors <list|sync <connector-id|--all>>');
+
     case 'captive':
         $opts = micron_opts(array_slice($args, 1));
         $sub  = $opts['_'][0] ?? '';
@@ -922,6 +936,8 @@ Daemon commands (talk to micrond directly; add --json for machine output):
                              Opt-in Micron Central multi-branch fleet management
   captive watchdog-sync [--dry-run]
                              Evict expired or over-quota captive portal sessions
+  connectors <list|sync <id|--all>>
+                             List or sync threat-intelligence & service connectors
   diag <tool> [args]         Diagnostic toolkit (tools|telnet|mtr|nmap|dns|whois|arping|sockets|tls|http|iperf3|ethtool)
   rpc methods                Every daemon method with its capability class
   doctor                     Socket, daemon, database, disk and service checks

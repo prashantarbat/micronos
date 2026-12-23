@@ -36,5 +36,6 @@ final class ConnectorsControllerTest extends CIUnitTestCase
         $result->assertSee('abusech-feodo');
         $result->assertSee('spamhaus-drop');
         $result->assertSee('oisd-small-dnsbl');
+        $result->assertSee('Recent Sync History');
     }
 }
