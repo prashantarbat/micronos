@@ -182,6 +182,13 @@ if [ -f "${root}/system/micron-captive-watchdog.service" ] && [ -f "${root}/syst
     ln -sf /etc/systemd/system/micron-captive-watchdog.timer "${out}/etc/systemd/system/timers.target.wants/micron-captive-watchdog.timer"
 fi
 
+# Opt-in Connector Sync timer (refreshes threat-intel/DNSBL feeds every 6h).
+if [ -f "${root}/system/micron-connector-sync.service" ] && [ -f "${root}/system/micron-connector-sync.timer" ]; then
+    install -d "${out}/etc/systemd/system"
+    install -m 0644 "${root}/system/micron-connector-sync.service" "${out}/etc/systemd/system/micron-connector-sync.service"
+    install -m 0644 "${root}/system/micron-connector-sync.timer" "${out}/etc/systemd/system/micron-connector-sync.timer"
+fi
+
 if [ -f "${root}/system/micron-sdwan-probe" ]; then
     install -m 0755 "${root}/system/micron-sdwan-probe" "${out}/usr/local/bin/micron-sdwan-probe"
 fi

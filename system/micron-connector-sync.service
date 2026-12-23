@@ -1,0 +1,18 @@
+[Unit]
+Description=Micron OS Threat-Intelligence & Connector Sync
+Documentation=file:///usr/local/micron/docs/MICRONOS_CONNECTOR_ABSTRACTION_SPECIFICATION.md
+After=network-online.target micrond.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=www-data
+Group=www-data
+WorkingDirectory=/usr/local/micron
+ExecStart=/usr/bin/php /usr/local/micron/spark micron:connector-sync --all
+Nice=10
+TimeoutStartSec=120
+NoNewPrivileges=true
+PrivateTmp=true
+StandardOutput=journal
+StandardError=journal

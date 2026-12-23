@@ -26,10 +26,14 @@ management interface, built to survive hard power loss at remote sites.
   inspection, threat intelligence and CVE advisories.
 - **Operations & extensibility**: pfSense-style console interface assignment
   (optional VLANs and link-up auto-detect), browser Web Terminal
-  (`micron-terminald`), and Plugin & Package Manager with signed catalogue
-  verification.
-- **Resilience**: A/B root slots with health-checked rollback, transactional
-  configuration with revision history, and encrypted backups.
+  (`micron-terminald`), Diagnostic Toolkit Web UI + `microctl diag` CLI,
+  live `nftables` per-rule hit counters, Prometheus `/metrics` exporter,
+  Plugin & Package Manager with signed catalogue verification, and Connector
+  Platform (`abuse.ch` Feodo, Spamhaus DROP, OISD DNSBL, and mDNS reflection).
+- **Resilience & fleet**: A/B root slots with health-checked rollback and UI/CLI
+  slot switcher (`microctl slot`), transactional configuration with revision
+  history, encrypted scheduled backups with retention, opt-in Management HTTPS
+  proxy (port 8443), and opt-in Micron Central multi-branch fleet agent.
 - **Onboarding & telemetry**: Micron OS Licence Agreement (`EULA.txt`) shown
   before installation and on first web sign-in, plus opt-out Install Check-in
   ([INSTALL_CHECKIN.md](INSTALL_CHECKIN.md)).
