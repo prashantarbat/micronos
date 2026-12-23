@@ -866,6 +866,19 @@ switch ($cmd) {
                 }
             }
             $add('managed services', $failed === [] ? 'ok' : 'warn', $failed === [] ? 'no unit in failed state' : 'failed: ' . implode(', ', $failed));
+            $slot = micron_rpc('system.slot_status');
+            if ($slot['ok'] && is_array($slot['result'] ?? null)) {
+                $sr = $slot['result'];
+                $bothOk = ! empty($sr['slot_a_ok']) && ! empty($sr['slot_b_ok']);
+                $add('a/b boot slots', $bothOk ? 'ok' : 'warn', sprintf(
+                    'active=%s standby=%s next=%s (A:%s B:%s)',
+                    $sr['active_slot'] ?? '?',
+                    $sr['standby_slot'] ?? '?',
+                    $sr['next_slot'] ?? '?',
+                    ! empty($sr['slot_a_ok']) ? 'ok' : 'unverified',
+                    ! empty($sr['slot_b_ok']) ? 'ok' : 'unverified'
+                ));
+            }
         }
         $worst = in_array('fail', array_column($checks, 'level'), true) ? 'fail'
             : (in_array('warn', array_column($checks, 'level'), true) ? 'warn' : 'ok');
