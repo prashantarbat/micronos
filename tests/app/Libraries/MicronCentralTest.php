@@ -52,5 +52,9 @@ final class MicronCentralTest extends CIUnitTestCase
         $un = $central->unenroll();
         $this->assertTrue($un['ok']);
         $this->assertFalse($central->status()['enabled']);
+
+        $sent = $central->sendHeartbeat();
+        $this->assertFalse($sent['ok']);
+        $this->assertSame('disabled', $sent['status']);
     }
 }

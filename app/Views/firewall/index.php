@@ -2573,7 +2573,7 @@ async function refreshFirewallCounters(manual = false) {
   const btn = document.getElementById('btnRefreshFwCounters');
   if (manual && btn) btn.disabled = true;
   try {
-    const res = await fetch('<?= base_url('firewall/rules/counters') ?>', { credentials: 'same-origin' });
+    const res = await MicronScheduler.fetch('<?= base_url('firewall/rules/counters') ?>', { credentials: 'same-origin' });
     if (!res.ok) return;
     const data = await res.json();
     const map = (data && data.by_comment) ? data.by_comment : {};

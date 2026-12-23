@@ -1,0 +1,18 @@
+[Unit]
+Description=Micron Central fleet heartbeat (opt-in)
+Documentation=file:///usr/local/micron/docs/MICRON_CENTRAL_FLEET_MANAGEMENT_SPECIFICATION.md
+After=network-online.target micrond.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=www-data
+Group=www-data
+WorkingDirectory=/usr/local/micron
+ExecStart=/usr/bin/php /usr/local/micron/spark central heartbeat --send
+Nice=10
+TimeoutStartSec=45
+NoNewPrivileges=true
+PrivateTmp=true
+StandardOutput=journal
+StandardError=journal

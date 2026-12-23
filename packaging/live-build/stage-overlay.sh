@@ -161,6 +161,19 @@ if [ -f "${root}/system/micron-checkin.service" ] && [ -f "${root}/system/micron
     ln -sf /etc/systemd/system/micron-checkin.timer "${out}/etc/systemd/system/timers.target.wants/micron-checkin.timer"
 fi
 
+# Opt-in Micron Central fleet heartbeat units (installed disabled by default).
+if [ -f "${root}/system/micron-central.service" ] && [ -f "${root}/system/micron-central.timer" ]; then
+    install -d "${out}/etc/systemd/system"
+    install -m 0644 "${root}/system/micron-central.service" "${out}/etc/systemd/system/micron-central.service"
+    install -m 0644 "${root}/system/micron-central.timer" "${out}/etc/systemd/system/micron-central.timer"
+fi
+
+# Opt-in HTTPS management GUI nginx template on port 8443 (installed available, not enabled).
+if [ -f "${root}/system/micron-gui-https.conf" ]; then
+    install -d "${out}/etc/nginx/sites-available"
+    install -m 0644 "${root}/system/micron-gui-https.conf" "${out}/etc/nginx/sites-available/micron-gui-https"
+fi
+
 if [ -f "${root}/system/micron-sdwan-probe" ]; then
     install -m 0755 "${root}/system/micron-sdwan-probe" "${out}/usr/local/bin/micron-sdwan-probe"
 fi

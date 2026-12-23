@@ -146,4 +146,61 @@ class MicronCentral
             ],
         ];
     }
+
+    /**
+     * Sends the fleet heartbeat to the enrolled Micron Central controller.
+     * Strictly a no-op when `central_enabled` is 0 or URL/token is missing.
+     *
+     * @return array{ok: bool, status: string, http_code?: int}
+     */
+    public function sendHeartbeat(): array
+    {
+        $cfg   = $this->settingsModel->getSettings();
+        $on    = (int) ($cfg['central_enabled'] ?? 0) === 1;
+        $url   = rtrim(trim((string) ($cfg['central_url'] ?? '')), '/');
+        $token = trim((string) ($cfg['central_org_token'] ?? ''));
+
+        if (! $on || $url === '' || $token === '' || ! str_starts_with(strtolower($url), 'https://')) {
+            return ['ok' => false, 'status' => 'disabled'];
+        }
+
+        $endpoint = $url . '/api/v1/fleet/heartbeat';
+        $body     = (string) json_encode($this->heartbeatPayload(), JSON_UNESCAPED_SLASHES);
+        $now      = date('Y-m-d H:i:s');
+
+        $ch = curl_init($endpoint);
+        if ($ch === false) {
+            return ['ok' => false, 'status' => 'curl_init_failed'];
+        }
+
+        curl_setopt_array($ch, [
+            CURLOPT_POST           => true,
+            CURLOPT_POSTFIELDS     => $body,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 8,
+            CURLOPT_TIMEOUT        => 15,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
+            CURLOPT_HTTPHEADER     => [
+                'Content-Type: application/json',
+                'Authorization: Bearer ' . $token,
+                'User-Agent: MicronOS-Central-Agent/' . AppVersion::get(),
+            ],
+        ]);
+
+        curl_exec($ch);
+        $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $err      = curl_error($ch);
+        curl_close($ch);
+
+        $ok     = $err === '' && $httpCode >= 200 && $httpCode < 300;
+        $status = $ok ? "ok ({$httpCode})" : ($err !== '' ? 'error: ' . substr($err, 0, 48) : "http_{$httpCode}");
+
+        $this->settingsModel->saveSettings([
+            'central_last_heartbeat_at' => $now,
+            'central_last_status'       => $status,
+        ]);
+
+        return ['ok' => $ok, 'status' => $status, 'http_code' => $httpCode];
+    }
 }

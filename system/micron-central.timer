@@ -1,0 +1,11 @@
+[Unit]
+Description=Micron Central fleet heartbeat timer (opt-in, every 5 minutes)
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+RandomizedDelaySec=30s
+Persistent=false
+
+[Install]
+WantedBy=timers.target

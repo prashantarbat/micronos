@@ -57,6 +57,12 @@ class CentralCommand extends BaseCommand
         }
 
         if ($sub === 'heartbeat') {
+            if (array_key_exists('send', $params) || CLI::getOption('send') !== null) {
+                $res = $central->sendHeartbeat();
+                CLI::write('Heartbeat: ' . $res['status'], $res['ok'] ? 'green' : 'yellow');
+
+                return $res['ok'] || $res['status'] === 'disabled' ? EXIT_SUCCESS : EXIT_ERROR;
+            }
             $payload = $central->heartbeatPayload();
             CLI::write((string) json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
 
