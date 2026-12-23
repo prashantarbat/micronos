@@ -51,6 +51,31 @@ class TestMicrondEnterpriseOps(unittest.TestCase):
         self.assertIn("counters", res)
         self.assertIn("by_comment", res)
 
+    def test_addressgroup_sync_validates_and_writes_nft_set(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = asyncio.run(self.handler.rpc_addressgroup_sync({"group_name": "../bad", "entries": ["1.2.3.4"], "conf_dir": tmp}))
+            self.assertFalse(bad["success"])
+
+            bad_ip = asyncio.run(self.handler.rpc_addressgroup_sync({"group_name": "feodo", "entries": ["not-an-ip"], "conf_dir": tmp}))
+            self.assertFalse(bad_ip["success"])
+
+            ok = asyncio.run(
+                self.handler.rpc_addressgroup_sync(
+                    {
+                        "group_name": "threat_abusech_feodo",
+                        "entries": ["203.0.113.10", "198.51.100.0/24", "203.0.113.10"],
+                        "conf_dir": tmp,
+                    }
+                )
+            )
+            self.assertTrue(ok["success"])
+            self.assertEqual(ok["count"], 2)
+            with open(ok["path"], encoding="utf-8") as fh:
+                content = fh.read()
+            self.assertIn("set micron_grp_threat_abusech_feodo", content)
+            self.assertIn("203.0.113.10", content)
+            self.assertIn("198.51.100.0/24", content)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -4122,6 +4122,80 @@ class RpcHandler(NetworkMixin, OpsMixin, ToolkitMixin):
 
         return {"success": True, "status": "ok", "counters": counters, "by_comment": by_comment}
 
+    async def rpc_addressgroup_sync(self, params: Dict[str, Any]) -> Dict[str, Any]:
+        """Atomically compile and load an nftables IPv4/CIDR address-group set."""
+        group = str(params.get("group_name") or "").strip()
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", group):
+            return {"success": False, "status": "error", "message": "invalid address group name"}
+
+        raw_entries = params.get("entries", [])
+        if not isinstance(raw_entries, list):
+            return {"success": False, "status": "error", "message": "entries must be a list of IPv4 addresses or CIDRs"}
+        if len(raw_entries) > 100000:
+            return {"success": False, "status": "error", "message": "address group exceeds 100,000 entry limit"}
+
+        clean: List[str] = []
+        seen = set()
+        for item in raw_entries:
+            s = str(item).strip()
+            if not s or s.startswith("#"):
+                continue
+            try:
+                net = ipaddress.ip_network(s, strict=False)
+            except ValueError:
+                return {"success": False, "status": "error", "message": f"invalid IP/CIDR entry: {s[:64]!r}"}
+            if net.version != 4:
+                continue
+            canon = str(net.network_address) if net.prefixlen == 32 else str(net)
+            if canon not in seen:
+                seen.add(canon)
+                clean.append(canon)
+
+        set_name = f"micron_grp_{group.replace('-', '_')}"
+        conf_dir = str(params.get("conf_dir") or "/etc/nftables.d")
+        conf_path = os.path.join(conf_dir, f"addrgrp_{group}.conf")
+        elems = ", ".join(clean)
+        body = (
+            f"table inet filter {{\n"
+            f"    set {set_name} {{\n"
+            f"        type ipv4_addr\n"
+            f"        flags interval\n"
+            f"        auto-merge\n"
+            + (f"        elements = {{ {elems} }}\n" if elems else "")
+            + "    }\n}\n"
+        )
+
+        try:
+            os.makedirs(conf_dir, exist_ok=True)
+            safe_atomic_write(conf_path, body, mode=0o644)
+        except OSError as exc:
+            return {"success": False, "status": "error", "message": str(exc)}
+
+        nft_bin = OpsMixin._which("nft")
+        if not nft_bin:
+            return {
+                "success": True,
+                "status": "simulated",
+                "group_name": group,
+                "set_name": set_name,
+                "count": len(clean),
+                "path": conf_path,
+            }
+
+        chk = self._run([nft_bin, "-c", "-f", conf_path])
+        if chk.returncode != 0:
+            return {"success": False, "status": "syntax_error", "message": (chk.stderr or "nft -c failed").strip()[:200]}
+
+        load = self._run([nft_bin, "-f", conf_path])
+        return {
+            "success": load.returncode == 0,
+            "status": "applied" if load.returncode == 0 else "error",
+            "group_name": group,
+            "set_name": set_name,
+            "count": len(clean),
+            "path": conf_path,
+        }
+
     # ------------------ VPN: WireGuard Methods ------------------
     async def rpc_vpn_wireguard_sync(self, params: Dict[str, Any]) -> Dict[str, Any]:
         """Materialise /etc/wireguard/<iface>.conf and bring the live interface in line.
