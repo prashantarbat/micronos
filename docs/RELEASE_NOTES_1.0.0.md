@@ -27,13 +27,18 @@ management interface, built to survive hard power loss at remote sites.
 - **Operations & extensibility**: pfSense-style console interface assignment
   (optional VLANs and link-up auto-detect), browser Web Terminal
   (`micron-terminald`), Diagnostic Toolkit Web UI + `microctl diag` CLI,
+  sanitized Support Bundle export (`GET /diag/support-bundle` and
+  `microctl support-bundle`), Dashboard Platform & Fleet Posture card,
   live `nftables` per-rule hit counters, Prometheus `/metrics` exporter,
-  Plugin & Package Manager with signed catalogue verification, and Connector
-  Platform (`abuse.ch` Feodo, Spamhaus DROP, OISD DNSBL, and mDNS reflection).
-- **Resilience & fleet**: A/B root slots with health-checked rollback and UI/CLI
-  slot switcher (`microctl slot`), transactional configuration with revision
+  `/healthz` readiness probe, Plugin & Package Manager with signed catalogue
+  verification, and Connector Platform (`abuse.ch` Feodo, Spamhaus DROP,
+  OISD DNSBL, and mDNS reflection).
+- **Resilience & fleet**: A/B root slots with health-checked rollback,
+  RAUC `.raucb` OTA & read-only SquashFS/OverlayFS readiness UI/CLI
+  (`microctl slot`, `microctl ota`), transactional configuration with revision
   history, encrypted scheduled backups with retention, opt-in Management HTTPS
-  proxy (port 8443), and opt-in Micron Central multi-branch fleet agent.
+  proxy (port 8443), and opt-in Micron Central multi-branch fleet agent with
+  two-way allowlisted remote job execution.
 - **Onboarding & telemetry**: Micron OS Licence Agreement (`EULA.txt`) shown
   before installation and on first web sign-in, plus opt-out Install Check-in
   ([INSTALL_CHECKIN.md](INSTALL_CHECKIN.md)).

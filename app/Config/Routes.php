@@ -764,6 +764,7 @@ $routes->group('diag', ['filter' => 'permission:system.info.view'], function ($r
 
 // ---- Prometheus / OpenMetrics Exporter (session or Bearer token) ----
 $routes->get('metrics', 'Metrics::index');
+$routes->get('healthz', 'Health::index');
 
 // ---- Connector Platform (Phase 2 UI) ----
 $routes->group('connectors', ['filter' => 'permission:connectors.view'], function ($r) {

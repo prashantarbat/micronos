@@ -119,6 +119,8 @@ class Filters extends BaseFilters
                 // Prometheus exporter: self-guarded by session permission or
                 // Bearer token (MICRON_METRICS_TOKEN).
                 'metrics',
+                // Minimal liveness/readiness probe for HA & uptime monitors.
+                'healthz',
             ]],
         ],
         'after' => [
