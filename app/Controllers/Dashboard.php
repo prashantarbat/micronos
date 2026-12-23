@@ -451,6 +451,18 @@ class Dashboard extends BaseController
 
         // Installed plugins.
         $plugins = [];
+        // Platform & Fleet posture (A/B slot, RAUC/OverlayFS, Connectors, Micron Central, Observability)
+        $platform = [
+            'active_slot'        => 'A',
+            'rauc_installed'     => false,
+            'overlayroot_active' => false,
+            'connectors_enabled' => 0,
+            'connectors_total'   => 0,
+            'central_enabled'    => false,
+            'central_url'        => '',
+            'prometheus_enabled' => false,
+            'https_gui_enabled'  => false,
+        ];
         try {
             $db = \Config\Database::connect();
             if ($db->tableExists('plugins')) {
@@ -459,7 +471,38 @@ class Dashboard extends BaseController
                         'version' => (string) ($row['version'] ?? ''), 'enabled' => (int) ($row['enabled'] ?? 0) === 1];
                 }
             }
+            if ($db->tableExists('connector_instances')) {
+                $rows = $db->table('connector_instances')->select('enabled')->get()->getResultArray();
+                $platform['connectors_total'] = count($rows);
+                foreach ($rows as $r) {
+                    if ((int) ($r['enabled'] ?? 0) === 1) {
+                        $platform['connectors_enabled']++;
+                    }
+                }
+            }
+            if ($db->tableExists('system_settings')) {
+                $sys = $db->table('system_settings')->get()->getRowArray() ?? [];
+                $platform['central_enabled']    = ! empty($sys['central_enabled']);
+                $platform['central_url']        = (string) ($sys['central_url'] ?? '');
+                $platform['prometheus_enabled'] = ! empty($sys['prometheus_metrics_enabled']);
+                $platform['https_gui_enabled']  = ! empty($sys['gui_https_enabled']);
+            }
         } catch (\Throwable) {
+        }
+
+        if (! $mock) {
+            $otaResp = $ipc->call('system.ota_status', []);
+            $otaRes  = is_array($otaResp['result'] ?? null) ? $otaResp['result'] : [];
+            if (! empty($otaRes['active_slot'])) {
+                $platform['active_slot'] = (string) $otaRes['active_slot'];
+            }
+            $platform['rauc_installed']     = ! empty($otaRes['rauc_installed']);
+            $platform['overlayroot_active'] = ! empty($otaRes['overlayroot_active']);
+        } elseif (is_file('/etc/micron/boot-slot') && is_readable('/etc/micron/boot-slot')) {
+            $slotRaw = strtoupper(trim((string) file_get_contents('/etc/micron/boot-slot')));
+            if ($slotRaw === 'A' || $slotRaw === 'B') {
+                $platform['active_slot'] = $slotRaw;
+            }
         }
 
         return [
@@ -470,6 +513,7 @@ class Dashboard extends BaseController
             'by_proto'     => $byProto,
             'by_state'     => array_slice($byState, 0, 6, true),
             'plugins'      => $plugins,
+            'platform'     => $platform,
         ];
     }
 

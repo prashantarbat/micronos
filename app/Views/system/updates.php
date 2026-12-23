@@ -70,6 +70,23 @@
         </form>
       </dd>
     <?php endif; ?>
+    <?php if (is_array($otaStatus ?? null)): ?>
+      <dt>RAUC OTA &amp; RootFS</dt>
+      <dd style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <span class="badge <?= ! empty($otaStatus['rauc_installed']) ? 'badge-success' : 'badge-muted' ?>" style="font-size:0.68rem;">
+          <?= ! empty($otaStatus['rauc_installed']) ? 'RAUC INSTALLED' : 'RAUC NOT INSTALLED' ?>
+        </span>
+        <span class="badge <?= ! empty($otaStatus['overlayroot_active']) ? 'badge-success' : 'badge-muted' ?>" style="font-size:0.68rem;">
+          <?= ! empty($otaStatus['overlayroot_active']) ? 'OVERLAYFS READ-ONLY' : 'STANDARD RW ROOT' ?>
+        </span>
+        <span class="badge <?= ! empty($otaStatus['keyring_present']) ? 'badge-cyan' : 'badge-warning' ?>" style="font-size:0.68rem;">
+          <?= ! empty($otaStatus['keyring_present']) ? 'KEYRING PRESENT' : 'NO SIGNING KEYRING' ?>
+        </span>
+        <span style="font-size:0.72rem; color:var(--text-muted); font-family:var(--font-sans,inherit);">
+          CLI: <code>microctl ota install /var/lib/micron/updates/&lt;bundle&gt;.raucb</code>
+        </span>
+      </dd>
+    <?php endif; ?>
     <?php if (is_array($report) && ! empty($report['checked_at'])): ?>
       <dt>Last checked</dt><dd><?= esc((string) $report['checked_at']) ?></dd>
     <?php endif; ?>

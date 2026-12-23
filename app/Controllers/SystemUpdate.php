@@ -29,7 +29,8 @@ class SystemUpdate extends BaseController
 
         $packages = is_array($report['packages'] ?? null) ? $report['packages'] : [];
 
-        $slotInfo = $this->readBootSlots();
+        $slotInfo  = $this->readBootSlots();
+        $otaStatus = $this->readOtaStatus();
 
         return view('system/updates', [
             'title'      => 'System Updates — MicronOS',
@@ -40,6 +41,7 @@ class SystemUpdate extends BaseController
             'report'     => $report,
             'packages'   => $packages,
             'bootSlots'  => $slotInfo,
+            'otaStatus'  => $otaStatus,
         ]);
     }
 
@@ -63,6 +65,36 @@ class SystemUpdate extends BaseController
             'active'  => $active,
             'standby' => $active === 'A' ? 'B' : 'A',
             'health'  => is_file('/run/micron/slot-healthy') ? 'verified' : 'active',
+        ];
+    }
+
+    /**
+     * Queries micrond for RAUC OTA & read-only overlayroot readiness.
+     *
+     * @return array{rauc_installed: bool, rauc_config_present: bool, keyring_present: bool, overlayroot_active: bool, mock: bool}
+     */
+    private function readOtaStatus(): array
+    {
+        $ipc = \Config\Services::ipc();
+        if ($ipc->isMock()) {
+            return [
+                'rauc_installed'      => false,
+                'rauc_config_present' => false,
+                'keyring_present'     => false,
+                'overlayroot_active'  => false,
+                'mock'                => true,
+            ];
+        }
+
+        $resp = $ipc->call('system.ota_status', []);
+        $res  = is_array($resp['result'] ?? null) ? $resp['result'] : [];
+
+        return [
+            'rauc_installed'      => ! empty($res['rauc_installed']),
+            'rauc_config_present' => ! empty($res['rauc_config_present']),
+            'keyring_present'     => ! empty($res['keyring_present']),
+            'overlayroot_active'  => ! empty($res['overlayroot_active']),
+            'mock'                => false,
         ];
     }
 

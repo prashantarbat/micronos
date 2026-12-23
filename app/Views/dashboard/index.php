@@ -1003,6 +1003,54 @@ $renderSfpSocket = function (array $pIf, string $label) use ($wanIf) {
     </div>
   </div>
 
+  <!-- CARD: Platform & Fleet Posture -->
+  <?php $plat = $wd['platform'] ?? []; ?>
+  <div class="dash-card" id="card_widget_platform" draggable="true">
+    <?php $cardHead('card_widget_platform', 'Platform & Fleet Posture', 'system', 'M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z', 'var(--color-emerald)'); ?>
+    <div class="dash-card-body" style="padding:12px 16px;">
+      <table class="wd-table">
+        <tr>
+          <td><span class="wd-dot up"></span><a href="<?= base_url('system/updates') ?>">A/B Boot &amp; OTA</a></td>
+          <td class="wd-right wd-mono">
+            <span class="badge badge-cyan" style="font-size:0.65rem;">SLOT <?= esc((string) ($plat['active_slot'] ?? 'A')) ?></span>
+            <?php if (! empty($plat['overlayroot_active'])): ?>
+              <span class="badge badge-success" style="font-size:0.62rem;">RO</span>
+            <?php endif; ?>
+            <?php if (! empty($plat['rauc_installed'])): ?>
+              <span class="badge badge-success" style="font-size:0.62rem;">RAUC</span>
+            <?php endif; ?>
+          </td>
+        </tr>
+        <tr>
+          <td><span class="wd-dot <?= ((int) ($plat['connectors_enabled'] ?? 0)) > 0 ? 'up' : '' ?>"></span><a href="<?= base_url('connectors') ?>">Threat Connectors</a></td>
+          <td class="wd-right wd-mono"><?= (int) ($plat['connectors_enabled'] ?? 0) ?> / <?= (int) ($plat['connectors_total'] ?? 0) ?> active</td>
+        </tr>
+        <tr>
+          <td><span class="wd-dot <?= ! empty($plat['central_enabled']) ? 'up' : '' ?>"></span><a href="<?= base_url('system') ?>#fleet">Micron Central</a></td>
+          <td class="wd-right">
+            <?php if (! empty($plat['central_enabled'])): ?>
+              <span class="badge badge-success" style="font-size:0.62rem;">ENROLLED</span>
+            <?php else: ?>
+              <span class="wd-muted" style="font-size:0.72rem;">Standalone</span>
+            <?php endif; ?>
+          </td>
+        </tr>
+        <tr>
+          <td><span class="wd-dot <?= ! empty($plat['prometheus_enabled']) ? 'up' : '' ?>"></span><a href="<?= base_url('system') ?>#observability">Prometheus /metrics</a></td>
+          <td class="wd-right">
+            <span class="badge <?= ! empty($plat['prometheus_enabled']) ? 'badge-success' : 'badge-muted' ?>" style="font-size:0.62rem;"><?= ! empty($plat['prometheus_enabled']) ? 'ON' : 'OFF' ?></span>
+          </td>
+        </tr>
+        <tr>
+          <td><span class="wd-dot <?= ! empty($plat['https_gui_enabled']) ? 'up' : '' ?>"></span><a href="<?= base_url('system') ?>#observability">HTTPS GUI (8443)</a></td>
+          <td class="wd-right">
+            <span class="badge <?= ! empty($plat['https_gui_enabled']) ? 'badge-success' : 'badge-muted' ?>" style="font-size:0.62rem;"><?= ! empty($plat['https_gui_enabled']) ? 'ENABLED' : 'HTTP' ?></span>
+          </td>
+        </tr>
+      </table>
+    </div>
+  </div>
+
   <!-- CARD: Quick Actions -->
   <div class="dash-card" id="card_widget_actions" draggable="true">
     <?php $cardHead('card_widget_actions', 'Quick Actions', '', 'M4 6h16M4 12h16M4 18h7'); ?>
@@ -1012,10 +1060,10 @@ $renderSfpSocket = function (array $pIf, string $label) use ($wanIf) {
         <a class="btn btn-ghost btn-sm" href="<?= base_url('interfaces') ?>">Interfaces</a>
         <a class="btn btn-ghost btn-sm" href="<?= base_url('dhcp') ?>">DHCP server</a>
         <a class="btn btn-ghost btn-sm" href="<?= base_url('vpn/wireguard') ?>">WireGuard</a>
+        <a class="btn btn-ghost btn-sm" href="<?= base_url('connectors') ?>">Connectors</a>
         <a class="btn btn-ghost btn-sm" href="<?= base_url('diag') ?>">Diagnostics</a>
-        <a class="btn btn-ghost btn-sm" href="<?= base_url('services') ?>">Services</a>
+        <a class="btn btn-ghost btn-sm" href="<?= base_url('system/updates') ?>">Updates</a>
         <a class="btn btn-ghost btn-sm" href="<?= base_url('backup') ?>">Backups</a>
-        <a class="btn btn-ghost btn-sm" href="<?= base_url('plugins') ?>">Plugins</a>
       </div>
     </div>
   </div>
@@ -1128,6 +1176,7 @@ const WIDGET_CATALOG = [
   { id: 'card_widget_dhcp', name: 'DHCP Leases', cat: 'Network', desc: 'Active leases from the DHCP server, newest first.', span: 1 },
   { id: 'card_widget_conntrack', name: 'Connection States', cat: 'Security', desc: 'Tracked flows by protocol and TCP state.', span: 1 },
   { id: 'card_widget_plugins', name: 'Installed Plugins', cat: 'System', desc: 'Installed plugins and whether they are enabled.', span: 1 },
+  { id: 'card_widget_platform', name: 'Platform & Fleet Posture', cat: 'Security', desc: 'A/B boot slot, RAUC OTA, Threat Connectors, Micron Central, and observability posture.', span: 1 },
   { id: 'card_widget_actions', name: 'Quick Actions', cat: 'System', desc: 'Shortcuts to the most used configuration pages.', span: 1 },
   { id: 'card_widget_vpn', name: 'VPN Gateways & Tunnels', cat: 'Network', desc: 'WireGuard and OpenVPN active tunnel metrics.', span: 1 },
 ];
@@ -1179,7 +1228,7 @@ const PROFILE_CONFIGS = {
   default: {
     name: 'Overview',
     description: 'Balanced enterprise telemetry and security overview',
-    cards: ['card_widget_gauges', 'card_widget_traffic', 'card_widget_interfaces', 'card_widget_gateways', 'card_widget_filter_log', 'card_widget_services', 'card_widget_vpn', 'card_widget_sysinfo', 'card_widget_ports', 'card_widget_storage', 'card_widget_dhcp', 'card_widget_plugins', 'card_widget_actions']
+    cards: ['card_widget_gauges', 'card_widget_traffic', 'card_widget_interfaces', 'card_widget_gateways', 'card_widget_filter_log', 'card_widget_services', 'card_widget_vpn', 'card_widget_sysinfo', 'card_widget_ports', 'card_widget_storage', 'card_widget_dhcp', 'card_widget_plugins', 'card_widget_platform', 'card_widget_actions']
   },
   noc: {
     name: 'Network NOC',
@@ -1189,7 +1238,7 @@ const PROFILE_CONFIGS = {
   soc: {
     name: 'Security SOC',
     description: 'Stateful firewall logs, threat defense, and daemon watchdogs priority',
-    cards: ['card_widget_filter_log', 'card_widget_services', 'card_widget_vpn', 'card_widget_sysinfo', 'card_widget_gauges', 'card_widget_conntrack', 'card_widget_plugins']
+    cards: ['card_widget_filter_log', 'card_widget_services', 'card_widget_vpn', 'card_widget_sysinfo', 'card_widget_gauges', 'card_widget_conntrack', 'card_widget_plugins', 'card_widget_platform']
   }
 };
 

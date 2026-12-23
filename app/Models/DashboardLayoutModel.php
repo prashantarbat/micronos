@@ -143,10 +143,12 @@ class DashboardLayoutModel extends Model
                     'card_widget_gauges',
                     'card_widget_conntrack',
                     'card_widget_plugins',
+                    'card_widget_platform',
                 ],
                 'widget_configs'      => [
                     'card_widget_conntrack'  => ['col_span' => 1, 'order' => 6, 'visible' => true],
                     'card_widget_plugins'    => ['col_span' => 1, 'order' => 6, 'visible' => true],
+                    'card_widget_platform'   => ['col_span' => 1, 'order' => 7, 'visible' => true],
                     'card_widget_filter_log' => ['col_span' => 2, 'order' => 1, 'visible' => true],
                     'card_widget_services'   => ['col_span' => 1, 'order' => 1, 'visible' => true],
                     'card_widget_vpn'        => ['col_span' => 1, 'order' => 2, 'visible' => true],
@@ -176,6 +178,7 @@ class DashboardLayoutModel extends Model
                 'card_widget_storage',
                 'card_widget_dhcp',
                 'card_widget_plugins',
+                'card_widget_platform',
                 'card_widget_actions',
             ],
             'widget_configs'      => [
@@ -192,7 +195,8 @@ class DashboardLayoutModel extends Model
                 'card_widget_dhcp'       => ['col_span' => 1, 'order' => 6, 'visible' => true],
                 'card_widget_conntrack'  => ['col_span' => 1, 'order' => 6, 'visible' => false],
                 'card_widget_plugins'    => ['col_span' => 1, 'order' => 7, 'visible' => true],
-                'card_widget_actions'    => ['col_span' => 1, 'order' => 7, 'visible' => true],
+                'card_widget_platform'   => ['col_span' => 1, 'order' => 7, 'visible' => true],
+                'card_widget_actions'    => ['col_span' => 1, 'order' => 8, 'visible' => true],
             ],
         ];
     }
