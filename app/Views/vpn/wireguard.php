@@ -62,11 +62,11 @@
 ?>
 
 <style>
-/* ── pfSense-style Tabs Navigation ── */
+/* ── Unified Micron OS Tabs Navigation ── */
 .pfs-tabs-nav {
   display: flex;
-  gap: 28px;
-  border-bottom: 2px solid var(--color-border);
+  gap: 24px;
+  border-bottom: 1px solid var(--color-border);
   margin-bottom: 22px;
   padding: 0 4px;
 }
@@ -74,23 +74,23 @@
   display: inline-flex;
   align-items: center;
   padding: 8px 6px 12px;
-  font-size: 0.95rem;
+  font-size: 0.9rem;
   font-weight: 600;
-  color: #b02a37;
+  color: var(--text-secondary);
   text-decoration: none;
   cursor: pointer;
   position: relative;
-  border-bottom: 3px solid transparent;
-  margin-bottom: -2px;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
   transition: all 0.15s ease;
 }
 .pfs-tab-link:hover {
-  color: #891b27;
+  color: var(--text-primary);
   text-decoration: none;
 }
 .pfs-tab-link.active {
-  color: #d9230f;
-  border-bottom: 3px solid #d9230f;
+  color: var(--color-cyan, #06b6d4);
+  border-bottom: 2px solid var(--color-cyan, #06b6d4);
   font-weight: 700;
 }
 .tab-panel {
@@ -100,21 +100,22 @@
   display: block !important;
 }
 
-/* ── pfSense Card & Tables ── */
+/* ── Unified Micron OS Card & Tables ── */
 .pfs-card {
   background: var(--color-surface-1);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  border-radius: var(--radius-lg, 10px);
+  box-shadow: 0 2px 10px rgba(0,0,0,0.08);
   overflow: hidden;
   margin-bottom: 24px;
 }
 .pfs-card-header {
-  background: #343a40;
-  color: #ffffff;
+  background: var(--color-surface-2);
+  color: var(--text-primary);
+  border-bottom: 1px solid var(--color-border);
   font-weight: 700;
-  font-size: 0.92rem;
-  padding: 10px 16px;
+  font-size: 0.9rem;
+  padding: 12px 16px;
   letter-spacing: 0.02em;
   display: flex;
   align-items: center;

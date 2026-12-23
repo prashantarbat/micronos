@@ -451,6 +451,7 @@ if (! function_exists('mnPluginLinks')) {
             <a href="<?= base_url('plugins') ?>" class="topnav-dropdown-item <?= $_path === '/plugins' ? 'active' : '' ?>"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>Plugins &amp; Packages</a>
             <a href="<?= base_url('plugins/updates') ?>" class="topnav-dropdown-item <?= mnIsActive($_path, '/plugins/updates') ?>"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>Updates &amp; Upgrades</a>
             <a href="<?= base_url('plugins/repositories') ?>" class="topnav-dropdown-item <?= mnIsActive($_path, '/plugins/repositories') ?>"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6c0-1.657 3.582-3 8-3s8 1.343 8 3-3.582 3-8 3-8-1.343-8-3zm0 0v12c0 1.657 3.582 3 8 3s8-1.343 8-3V6M4 12c0 1.657 3.582 3 8 3s8-1.343 8-3"/></svg>Repositories</a>
+            <a href="<?= base_url('connectors') ?>" class="topnav-dropdown-item <?= mnIsActive($_path, '/connectors') ?>"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>Connectors &amp; Feeds</a>
             <?php if ($_pluginMenu !== []): ?>
               <div class="topnav-divider"></div>
               <div class="topnav-dropdown-label">Installed plugins</div>
@@ -1042,6 +1043,15 @@ if (! function_exists('mnPluginLinks')) {
               </svg>
               Repositories
               <span class="nav-tag nav-tag-cyan">Signed</span>
+            </a>
+          </li>
+          <li class="nav-item">
+            <a href="<?= base_url('connectors') ?>" class="nav-link <?= str_starts_with(current_url(true)->getPath(), '/connectors') ? 'active' : '' ?>">
+              <svg class="nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/>
+              </svg>
+              Connectors &amp; Feeds
+              <span class="nav-tag nav-tag-cyan">Feeds</span>
             </a>
           </li>
           <?php foreach ($_pluginMenu as $__pm): ?>

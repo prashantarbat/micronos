@@ -614,6 +614,177 @@ switch ($cmd) {
             }
         }));
 
+    case 'slot':
+        $opts = micron_opts(array_slice($args, 1));
+        $sub  = $opts['_'][0] ?? 'status';
+        if ($sub === 'status') {
+            exit(micron_emit(micron_rpc('system.slot_status'), $opts, static function (array $r): void {
+                printf("Active Slot  : %s\nStandby Slot : %s\nNext Boot    : %s\nSlot A OK    : %s\nSlot B OK    : %s\n",
+                    $r['active_slot'] ?? '?', $r['standby_slot'] ?? '?', $r['next_slot'] ?? '?',
+                    ! empty($r['slot_a_ok']) ? 'yes' : 'no', ! empty($r['slot_b_ok']) ? 'yes' : 'no');
+            }));
+        }
+        if ($sub === 'switch') {
+            $target = strtoupper((string) ($opts['_'][1] ?? ''));
+            if ($target !== 'A' && $target !== 'B') {
+                micron_fail_usage('microctl slot switch <A|B> [--yes] [--json]');
+            }
+            if (empty($opts['yes'])) {
+                if (! stream_isatty(STDIN)) {
+                    fwrite(STDERR, "Refusing to switch slot non-interactively without --yes.\n");
+                    exit(MICRON_EXIT_USAGE);
+                }
+                echo "Stage next boot to Slot {$target}? Type 'yes' to continue: ";
+                if (trim((string) fgets(STDIN)) !== 'yes') {
+                    echo "Aborted.\n";
+                    exit(MICRON_EXIT_USAGE);
+                }
+            }
+            exit(micron_emit(micron_rpc('system.slot_switch', ['slot' => $target]), $opts, static function (array $r): void {
+                echo ($r['message'] ?? 'Slot switch updated.') . "\n";
+            }));
+        }
+        micron_fail_usage('microctl slot <status|switch <A|B> [--yes]> [--json]');
+
+    case 'update':
+        $opts = micron_opts(array_slice($args, 1));
+        $sub  = $opts['_'][0] ?? 'check';
+        if ($sub === 'info') {
+            exit(micron_emit(micron_rpc('system.info'), $opts, static function (array $r): void {
+                printf("OS      : %s\nVersion : %s\nKernel  : %s\n", $r['os'] ?? 'Micron OS', $r['version'] ?? '?', $r['kernel'] ?? '?');
+            }));
+        }
+        if ($sub === 'check') {
+            exit(micron_emit(micron_rpc('system.updates_check', [], 120), $opts, static function (array $r): void {
+                $pkgs = (array) ($r['packages'] ?? []);
+                echo count($pkgs) . " package update(s) available.\n";
+                foreach ($pkgs as $p) {
+                    printf("  %-32s %s -> %s\n", $p['name'] ?? '?', $p['current'] ?? '-', $p['candidate'] ?? '?');
+                }
+            }));
+        }
+        if ($sub === 'upgrade') {
+            if (empty($opts['yes'])) {
+                if (! stream_isatty(STDIN)) {
+                    fwrite(STDERR, "Refusing to upgrade non-interactively without --yes.\n");
+                    exit(MICRON_EXIT_USAGE);
+                }
+                echo "Apply all pending OS package updates now? Type 'yes' to continue: ";
+                if (trim((string) fgets(STDIN)) !== 'yes') {
+                    echo "Aborted.\n";
+                    exit(MICRON_EXIT_USAGE);
+                }
+            }
+            exit(micron_emit(micron_rpc('system.upgrade', [], 600), $opts, static function (array $r): void {
+                echo ! empty($r['success']) ? "System upgrade completed.\n" : ("System upgrade failed: " . ($r['message'] ?? 'unknown error') . "\n");
+            }));
+        }
+        micron_fail_usage('microctl update <info|check|upgrade [--yes]> [--json]');
+
+    case 'diag':
+        $opts = micron_opts(array_slice($args, 1));
+        $sub  = $opts['_'][0] ?? '';
+        $printDiag = static function (array $r): void {
+            if (isset($r['output']) && $r['output'] !== '') {
+                echo rtrim((string) $r['output']) . "\n";
+            } elseif (isset($r['message'])) {
+                echo $r['message'] . "\n";
+            } else {
+                echo json_encode($r, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n";
+            }
+        };
+        if ($sub === 'tools') {
+            exit(micron_emit(micron_rpc('diag.tools'), $opts, static function (array $r): void {
+                printf("%-12s %-12s %-10s %s\n", 'TOOL', 'BINARY', 'STATUS', 'PATH');
+                foreach ((array) ($r['tools'] ?? []) as $name => $t) {
+                    printf("%-12s %-12s %-10s %s\n", $name, $t['binary'] ?? $name, ! empty($t['installed']) ? 'installed' : 'missing', $t['path'] ?? '-');
+                }
+            }));
+        }
+        if ($sub === 'telnet') {
+            $host = $opts['_'][1] ?? '';
+            if ($host === '') {
+                micron_fail_usage('microctl diag telnet <host> [port] [--send <line>] [--timeout N] [--json]');
+            }
+            $params = ['host' => $host, 'port' => (int) ($opts['_'][2] ?? ($opts['port'] ?? 23)), 'timeout' => (int) ($opts['timeout'] ?? 5), 'send' => (string) ($opts['send'] ?? '')];
+            exit(micron_emit(micron_rpc('diag.telnet', $params, 35), $opts, $printDiag));
+        }
+        if ($sub === 'mtr') {
+            $host = $opts['_'][1] ?? '';
+            if ($host === '') {
+                micron_fail_usage('microctl diag mtr <host> [--cycles N] [--tcp] [--resolve] [--json]');
+            }
+            $params = ['host' => $host, 'cycles' => (int) ($opts['cycles'] ?? 5), 'tcp' => ! empty($opts['tcp']), 'resolve' => ! empty($opts['resolve'])];
+            exit(micron_emit(micron_rpc('diag.mtr', $params, 130), $opts, $printDiag));
+        }
+        if ($sub === 'nmap') {
+            $target = $opts['_'][1] ?? '';
+            if ($target === '') {
+                micron_fail_usage('microctl diag nmap <target> [--profile quick|top100|ports|ping-sweep] [--ports ...] --authorized [--allow-public] [--json]');
+            }
+            $params = ['target' => $target, 'profile' => (string) ($opts['profile'] ?? 'quick'), 'ports' => (string) ($opts['ports'] ?? ''), 'authorized' => ! empty($opts['authorized']), 'allow_public' => ! empty($opts['allow-public'])];
+            exit(micron_emit(micron_rpc('diag.nmap', $params, 180), $opts, $printDiag));
+        }
+        if ($sub === 'dns') {
+            $name = $opts['_'][1] ?? '';
+            if ($name === '') {
+                micron_fail_usage('microctl diag dns <name> [type] [--server IP] [--dnssec] [--trace] [--short] [--json]');
+            }
+            $params = ['name' => $name, 'type' => strtoupper((string) ($opts['_'][2] ?? 'A')), 'server' => (string) ($opts['server'] ?? ''), 'dnssec' => ! empty($opts['dnssec']), 'trace' => ! empty($opts['trace']), 'short' => ! empty($opts['short'])];
+            exit(micron_emit(micron_rpc('diag.dns_query', $params, 35), $opts, $printDiag));
+        }
+        if ($sub === 'whois') {
+            $obj = $opts['_'][1] ?? '';
+            if ($obj === '') {
+                micron_fail_usage('microctl diag whois <domain|ip|asn> [--json]');
+            }
+            exit(micron_emit(micron_rpc('diag.whois', ['object' => $obj], 25), $opts, $printDiag));
+        }
+        if ($sub === 'arping') {
+            $iface  = $opts['_'][1] ?? '';
+            $target = $opts['_'][2] ?? '';
+            if ($iface === '' || $target === '') {
+                micron_fail_usage('microctl diag arping <interface> <ipv4> [--count N] [--json]');
+            }
+            exit(micron_emit(micron_rpc('diag.arping', ['interface' => $iface, 'target' => $target, 'count' => (int) ($opts['count'] ?? 3)], 20), $opts, $printDiag));
+        }
+        if ($sub === 'sockets') {
+            $params = ['listen' => empty($opts['all']), 'tcp' => empty($opts['udp']) || ! empty($opts['tcp']), 'udp' => empty($opts['tcp']) || ! empty($opts['udp'])];
+            exit(micron_emit(micron_rpc('diag.sockets', $params, 15), $opts, $printDiag));
+        }
+        if ($sub === 'tls') {
+            $host = $opts['_'][1] ?? '';
+            if ($host === '') {
+                micron_fail_usage('microctl diag tls <host> [port] [--sni host] [--version auto|tls1_2|tls1_3] [--json]');
+            }
+            $params = ['host' => $host, 'port' => (int) ($opts['_'][2] ?? ($opts['port'] ?? 443)), 'sni' => (string) ($opts['sni'] ?? ''), 'version' => (string) ($opts['version'] ?? 'auto')];
+            exit(micron_emit(micron_rpc('diag.tls_probe', $params, 20), $opts, $printDiag));
+        }
+        if ($sub === 'http') {
+            $url = $opts['_'][1] ?? '';
+            if ($url === '') {
+                micron_fail_usage('microctl diag http <url> [--method GET|HEAD] [--follow] [--insecure] [--timeout N] [--json]');
+            }
+            $params = ['url' => $url, 'method' => strtoupper((string) ($opts['method'] ?? 'HEAD')), 'follow' => ! empty($opts['follow']), 'insecure' => ! empty($opts['insecure']), 'timeout' => (int) ($opts['timeout'] ?? 10)];
+            exit(micron_emit(micron_rpc('diag.http', $params, 35), $opts, $printDiag));
+        }
+        if ($sub === 'iperf3') {
+            $host = $opts['_'][1] ?? '';
+            if ($host === '') {
+                micron_fail_usage('microctl diag iperf3 <host> [--port 5201] [--time 10] [--parallel 1] [--reverse] [--udp] [--json]');
+            }
+            $params = ['host' => $host, 'port' => (int) ($opts['port'] ?? 5201), 'time' => (int) ($opts['time'] ?? 10), 'parallel' => (int) ($opts['parallel'] ?? 1), 'reverse' => ! empty($opts['reverse']), 'udp' => ! empty($opts['udp'])];
+            exit(micron_emit(micron_rpc('diag.iperf3', $params, 45), $opts, $printDiag));
+        }
+        if ($sub === 'ethtool') {
+            $iface = $opts['_'][1] ?? '';
+            if ($iface === '') {
+                micron_fail_usage('microctl diag ethtool <interface> [--mode link|driver|stats|ring|offload] [--json]');
+            }
+            exit(micron_emit(micron_rpc('diag.ethtool', ['interface' => $iface, 'mode' => (string) ($opts['mode'] ?? 'link')], 15), $opts, $printDiag));
+        }
+        micron_fail_usage('microctl diag <tools|telnet|mtr|nmap|dns|whois|arping|sockets|tls|http|iperf3|ethtool> [args]');
+
     case 'rpc':
         $opts = micron_opts(array_slice($args, 1));
         if (($opts['_'][0] ?? '') !== 'methods') {
@@ -724,6 +895,11 @@ Daemon commands (talk to micrond directly; add --json for machine output):
   logs <service> [--lines N] Recent journal lines for a managed service
   vpn <wireguard|openvpn|ipsec> status [--interface wg0]
   plugins                    Plugin catalogue as the daemon resolves it
+  update <info|check|upgrade [--yes]>
+                             Check or apply OS package updates via micrond
+  slot <status|switch <A|B> [--yes]>
+                             Inspect or switch the active A/B root boot slot
+  diag <tool> [args]         Diagnostic toolkit (tools|telnet|mtr|nmap|dns|whois|arping|sockets|tls|http|iperf3|ethtool)
   rpc methods                Every daemon method with its capability class
   doctor                     Socket, daemon, database, disk and service checks
 

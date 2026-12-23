@@ -57,6 +57,19 @@
     <dt>Release</dt><dd><?= esc($os !== '' ? $os : 'MicronOS') ?></dd>
     <dt>Management version</dt><dd><?= esc($version !== '' ? $version : '—') ?></dd>
     <dt>Kernel</dt><dd><?= esc($kernel !== '' ? $kernel : '—') ?></dd>
+    <?php if (is_array($bootSlots ?? null)): ?>
+      <dt>A/B Boot Slots</dt>
+      <dd style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <span class="badge badge-success" style="font-size:0.7rem;">ACTIVE: SLOT <?= esc($bootSlots['active']) ?></span>
+        <span class="badge badge-muted" style="font-size:0.7rem;">STANDBY: SLOT <?= esc($bootSlots['standby']) ?></span>
+        <form method="POST" action="<?= base_url('system/updates/switch-slot') ?>" style="display:inline;"
+              onsubmit="return confirm('Stage next boot to standby Slot <?= esc($bootSlots['standby']) ?>? The change takes effect after reboot.');">
+          <?= csrf_field() ?>
+          <input type="hidden" name="slot" value="<?= esc($bootSlots['standby']) ?>">
+          <button type="submit" class="btn btn-ghost btn-sm" style="padding:2px 8px; font-size:0.72rem;">Switch to Slot <?= esc($bootSlots['standby']) ?></button>
+        </form>
+      </dd>
+    <?php endif; ?>
     <?php if (is_array($report) && ! empty($report['checked_at'])): ?>
       <dt>Last checked</dt><dd><?= esc((string) $report['checked_at']) ?></dd>
     <?php endif; ?>

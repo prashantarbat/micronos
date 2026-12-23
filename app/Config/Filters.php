@@ -116,6 +116,9 @@ class Filters extends BaseFilters
                 // HA peer sync: HMAC-signed, encrypted, sender-address bound
                 // and replay-checked payload instead of a session.
                 'ha/sync/receive',
+                // Prometheus exporter: self-guarded by session permission or
+                // Bearer token (MICRON_METRICS_TOKEN).
+                'metrics',
             ]],
         ],
         'after' => [

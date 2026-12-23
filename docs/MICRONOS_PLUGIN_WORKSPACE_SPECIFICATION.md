@@ -30,14 +30,14 @@ plugins.
 
 | Plugin | Class | Provides service | Menu label (declared) | Own JSON endpoints (declared/implemented) |
 |---|---|---|---|---|
-| `darkstat` | B | `darkstat` | Traffic Analyser | `plugins/darkstat/status`, `plugins/darkstat/apply` |
+| `darkstat` | B | `darkstat` | darkstat | `plugins/darkstat/status`, `plugins/darkstat/apply` |
 | `iperf3` | B | `iperf3` | iperf3 Speed Test | `plugins/iperf3/run` |
-| `ipv6-tunnel` | B | 6in4 tunnel | IPv6 Tunnel (6in4) | `plugins/ipv6-tunnel/status`, `/apply`, `/update` |
-| `lightsquid` | B | LightSquid reporter | Web Usage Reports | `plugins/lightsquid/status`, `/apply`, `/refresh`, `/report` |
+| `ipv6-tunnel` | B | 6in4 tunnel | IPv6 Tunnel Broker | `plugins/ipv6-tunnel/status`, `/apply`, `/update` |
+| `lightsquid` | B | LightSquid reporter | Squid Reports | `plugins/lightsquid/status`, `/apply`, `/refresh`, `/report` |
 | `lldpd` | B | `lldpd` | LLDP Neighbours | `plugins/lldpd/status`, `/neighbours`, `/apply` |
 | `nat64` | B | NAT64/DNS64 | NAT64 / DNS64 | `plugins/nat64/status`, `/apply` |
-| `netbird` | B | NetBird overlay | NetBird Overlay | `plugins/netbird/status`, `/control` |
-| `zerotier` | B | ZeroTier overlay | ZeroTier Networks | `plugins/zerotier/status`, `/control` |
+| `netbird` | C | NetBird overlay | NetBird Mesh VPN | `plugins/netbird/status`, `/control` |
+| `zerotier` | C | ZeroTier overlay | ZeroTier Overlay | `plugins/zerotier/status`, `/control` |
 
 Each manifest declares `requires.packages`, `requires.binaries`, `provides.services`,
 `provides.menu`, `provides.status_source` and a `lifecycle` list of closed-enum actions.

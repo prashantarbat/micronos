@@ -72,7 +72,7 @@ class Docs extends BaseController
             'label' => 'Connector Threat Model',
         ],
         'recovery' => [
-            'file'  => 'POWER_LOSS_RESILIENCE_AND_RECOVERY_ENGINEERING_SPECIFICATION',
+            'file'  => 'MICRONOS_SYSTEM_RESILIENCE_AND_SELF_HEALING_SPECIFICATION',
             'label' => 'Power Resilience & LKGC Spec',
         ],
         'roadmap' => [
@@ -82,6 +82,10 @@ class Docs extends BaseController
         'versioning' => [
             'file'  => 'MICRONOS_VERSIONING_AND_RELEASE_LIFECYCLE_SPECIFICATION',
             'label' => 'Versioning & Release Spec',
+        ],
+        'central' => [
+            'file'  => 'MICRON_CENTRAL_FLEET_MANAGEMENT_SPECIFICATION',
+            'label' => 'Micron Central Fleet Spec',
         ],
     ];
 

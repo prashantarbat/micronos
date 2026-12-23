@@ -29,6 +29,8 @@ class SystemUpdate extends BaseController
 
         $packages = is_array($report['packages'] ?? null) ? $report['packages'] : [];
 
+        $slotInfo = $this->readBootSlots();
+
         return view('system/updates', [
             'title'      => 'System Updates — MicronOS',
             'breadcrumb' => 'System Updates',
@@ -37,7 +39,31 @@ class SystemUpdate extends BaseController
             'kernel'     => (string) ($report['kernel'] ?? $info['kernel'] ?? ''),
             'report'     => $report,
             'packages'   => $packages,
+            'bootSlots'  => $slotInfo,
         ]);
+    }
+
+    /**
+     * Reads active/standby A/B boot slot state from `/etc/micron/boot-slot`
+     * (with a clean fallback on dev workstations).
+     *
+     * @return array{active: string, standby: string, health: string}
+     */
+    private function readBootSlots(): array
+    {
+        $active = 'A';
+        if (is_file('/etc/micron/boot-slot') && is_readable('/etc/micron/boot-slot')) {
+            $raw = strtoupper(trim((string) file_get_contents('/etc/micron/boot-slot')));
+            if ($raw === 'A' || $raw === 'B') {
+                $active = $raw;
+            }
+        }
+
+        return [
+            'active'  => $active,
+            'standby' => $active === 'A' ? 'B' : 'A',
+            'health'  => is_file('/run/micron/slot-healthy') ? 'verified' : 'active',
+        ];
     }
 
     /**
@@ -81,6 +107,33 @@ class SystemUpdate extends BaseController
         }
 
         return redirect()->to(base_url('system/updates'))->with('success', $message);
+    }
+
+    /**
+     * POST /system/updates/switch-slot — stage next boot to standby A/B slot.
+     */
+    public function switchSlot(): RedirectResponse
+    {
+        $target = strtoupper(trim((string) $this->request->getPost('slot')));
+        if ($target !== 'A' && $target !== 'B') {
+            return redirect()->to(base_url('system/updates'))->with('error', 'Target boot slot must be A or B.');
+        }
+
+        $ipc = \Config\Services::ipc();
+        if ($ipc->isMock()) {
+            return redirect()->to(base_url('system/updates'))
+                ->with('success', "Next boot staged to Slot {$target} (dev mock). Reboot to activate.");
+        }
+
+        $res = $ipc->call('system.slot_switch', ['slot' => $target]);
+        $r   = $res['result'] ?? [];
+        if (! is_array($r) || ($r['success'] ?? false) !== true) {
+            return redirect()->to(base_url('system/updates'))
+                ->with('error', 'Slot switch failed: ' . (string) ($r['message'] ?? $res['error'] ?? 'daemon error'));
+        }
+
+        return redirect()->to(base_url('system/updates'))
+            ->with('success', "Next boot staged to Slot {$target}. Reboot the appliance to activate.");
     }
 
     /**

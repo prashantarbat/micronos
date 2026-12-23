@@ -420,6 +420,13 @@
       </svg>
       Packet Capture
     </button>
+    <button type="button" class="diag-tab-btn" data-tab="tab-toolkit">
+      <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+      </svg>
+      Advanced Toolkit
+    </button>
   </div>
 
   <div style="padding:1.25rem;">
@@ -731,6 +738,49 @@
             <path stroke-linecap="round" stroke-linejoin="round" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"/>
           </svg>
           Live Capture
+        </button>
+      </div>
+    </div>
+
+    <!-- 8. Advanced Diagnostic Toolkit Tab (micrond bounded RPCs) -->
+    <div id="tab-toolkit" class="diag-pane" style="display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
+        <span style="font-size:0.8rem; color:var(--text-secondary);">Run bounded daemon-side network utilities (Telnet, MTR, Nmap, Whois, TLS, HTTP, iPerf3, Sockets, Ethtool, ARPing).</span>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="preset-pill tk-tool-pill active" data-tk="telnet">Telnet</button>
+          <button type="button" class="preset-pill tk-tool-pill" data-tk="mtr">MTR</button>
+          <button type="button" class="preset-pill tk-tool-pill" data-tk="nmap">Nmap</button>
+          <button type="button" class="preset-pill tk-tool-pill" data-tk="whois">Whois</button>
+          <button type="button" class="preset-pill tk-tool-pill" data-tk="tls">TLS Probe</button>
+          <button type="button" class="preset-pill tk-tool-pill" data-tk="http">HTTP Probe</button>
+          <button type="button" class="preset-pill tk-tool-pill" data-tk="iperf3">iPerf3</button>
+          <button type="button" class="preset-pill tk-tool-pill" data-tk="sockets">Sockets</button>
+          <button type="button" class="preset-pill tk-tool-pill" data-tk="ethtool">Ethtool</button>
+          <button type="button" class="preset-pill tk-tool-pill" data-tk="arping">ARPing</button>
+        </div>
+      </div>
+
+      <div class="diag-ping-grid" id="tkFormGrid">
+        <div id="tkFieldTarget">
+          <label class="form-label" style="font-size:0.8rem;" id="tkTargetLabel" for="tkTarget">Host / Target</label>
+          <input type="text" id="tkTarget" class="form-control" placeholder="1.1.1.1 or example.com" value="1.1.1.1" style="font-family:var(--font-mono); font-size:0.85rem;">
+        </div>
+        <div id="tkFieldPort">
+          <label class="form-label" style="font-size:0.8rem;" id="tkPortLabel" for="tkPort">Port / Option</label>
+          <input type="text" id="tkPort" class="form-control" placeholder="443" value="443" style="font-family:var(--font-mono); font-size:0.85rem;">
+        </div>
+        <div id="tkFieldExtra">
+          <label class="form-label" style="font-size:0.8rem;" id="tkExtraLabel" for="tkExtra">Mode / Profile / Send Line</label>
+          <input type="text" id="tkExtra" class="form-control" placeholder="Optional banner line or profile" style="font-family:var(--font-mono); font-size:0.85rem;">
+        </div>
+      </div>
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-top:12px; flex-wrap:wrap; gap:10px;">
+        <label class="diag-check-label" id="tkAuthWrap" style="display:none;">
+          <input type="checkbox" id="tkAuthorized">
+          <span>I am authorized to scan this target (required for Nmap)</span>
+        </label>
+        <button type="button" id="btnRunToolkit" class="btn btn-cyan" style="height:38px; margin-left:auto;">
+          Execute Toolkit Probe
         </button>
       </div>
     </div>
@@ -1470,6 +1520,78 @@ document.getElementById('btnClearTerminal').addEventListener('click', () => {
   document.getElementById('termStatusBadge').textContent = 'IDLE';
   document.getElementById('termStatusBadge').className = 'mno-obj-chip';
   document.getElementById('termLatencyBadge').style.display = 'none';
+});
+
+// ── Advanced Diagnostic Toolkit Switcher & Runner
+let activeTkTool = 'telnet';
+const TK_CONFIG = {
+  telnet:  { endpoint: 'diag/telnet',     target: 'Host',          port: 'TCP Port',     extra: 'Optional Line to Send', defTarget: '1.1.1.1', defPort: '443', defExtra: '' },
+  mtr:     { endpoint: 'diag/mtr',        target: 'Host',          port: 'Cycles (1-20)', extra: 'IPv4/IPv6',            defTarget: '1.1.1.1', defPort: '5',   defExtra: 'ipv4' },
+  nmap:    { endpoint: 'diag/nmap',       target: 'Target / CIDR', port: 'Ports (opt)',  extra: 'Profile (quick/top100/ports/ping-sweep)', defTarget: '10.10.10.0/24', defPort: '', defExtra: 'quick' },
+  whois:   { endpoint: 'diag/whois',      target: 'Domain / IP / ASN', port: 'Unused',   extra: 'Unused',               defTarget: 'AS13335', defPort: '',    defExtra: '' },
+  tls:     { endpoint: 'diag/tls-probe',  target: 'Host',          port: 'TLS Port',     extra: 'SNI Hostname (opt)',   defTarget: 'cloudflare.com', defPort: '443', defExtra: '' },
+  http:    { endpoint: 'diag/http-probe', target: 'HTTP(S) URL',   port: 'Timeout (s)',  extra: 'Method (HEAD/GET)',    defTarget: 'https://1.1.1.1', defPort: '10', defExtra: 'HEAD' },
+  iperf3:  { endpoint: 'diag/iperf3',     target: 'iPerf3 Server', port: 'Port',         extra: 'Duration (s)',         defTarget: '10.10.10.1', defPort: '5201', defExtra: '5' },
+  sockets: { endpoint: 'diag/sockets',    target: 'Filter (unused)', port: 'Listen only (1/0)', extra: 'TCP/UDP',      defTarget: '', defPort: '1', defExtra: 'both' },
+  ethtool: { endpoint: 'diag/ethtool',    target: 'Interface',     port: 'Mode (link/driver/stats/ring/offload)', extra: 'Unused', defTarget: 'eth0', defPort: 'link', defExtra: '' },
+  arping:  { endpoint: 'diag/arping',     target: 'IPv4 Target',   port: 'Interface',    extra: 'Count (1-10)',         defTarget: '10.10.10.1', defPort: 'eth1', defExtra: '3' },
+};
+
+document.querySelectorAll('.tk-tool-pill').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tk-tool-pill').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    activeTkTool = btn.dataset.tk;
+    const c = TK_CONFIG[activeTkTool];
+    document.getElementById('tkTargetLabel').textContent = c.target;
+    document.getElementById('tkPortLabel').textContent = c.port;
+    document.getElementById('tkExtraLabel').textContent = c.extra;
+    document.getElementById('tkTarget').value = c.defTarget;
+    document.getElementById('tkPort').value = c.defPort;
+    document.getElementById('tkExtra').value = c.defExtra;
+    document.getElementById('tkAuthWrap').style.display = activeTkTool === 'nmap' ? 'inline-flex' : 'none';
+  });
+});
+
+document.getElementById('btnRunToolkit')?.addEventListener('click', async () => {
+  const c = TK_CONFIG[activeTkTool];
+  const target = document.getElementById('tkTarget').value.trim();
+  const port = document.getElementById('tkPort').value.trim();
+  const extra = document.getElementById('tkExtra').value.trim();
+  const fd = new FormData();
+  fd.append(CSRF_NAME, CSRF_HASH);
+
+  if (activeTkTool === 'telnet') { fd.append('host', target); fd.append('port', port || '23'); fd.append('send', extra); }
+  else if (activeTkTool === 'mtr') { fd.append('host', target); fd.append('cycles', port || '5'); fd.append('ipproto', extra || 'ipv4'); }
+  else if (activeTkTool === 'nmap') { fd.append('target', target); fd.append('ports', port); fd.append('profile', extra || 'quick'); fd.append('authorized', document.getElementById('tkAuthorized').checked ? '1' : '0'); }
+  else if (activeTkTool === 'whois') { fd.append('object', target); }
+  else if (activeTkTool === 'tls') { fd.append('host', target); fd.append('port', port || '443'); fd.append('sni', extra); }
+  else if (activeTkTool === 'http') { fd.append('url', target); fd.append('timeout', port || '10'); fd.append('method', extra || 'HEAD'); }
+  else if (activeTkTool === 'iperf3') { fd.append('host', target); fd.append('port', port || '5201'); fd.append('time', extra || '5'); }
+  else if (activeTkTool === 'sockets') { fd.append('listen', port === '0' ? '0' : '1'); fd.append('tcp', '1'); fd.append('udp', '1'); }
+  else if (activeTkTool === 'ethtool') { fd.append('interface', target); fd.append('mode', port || 'link'); }
+  else if (activeTkTool === 'arping') { fd.append('target', target); fd.append('interface', port); fd.append('count', extra || '3'); }
+
+  const term = document.getElementById('diagTerminal');
+  const badge = document.getElementById('termStatusBadge');
+  term.textContent = 'Running ' + activeTkTool + ' probe…';
+  badge.textContent = 'RUNNING';
+  badge.className = 'mno-obj-chip mno-obj-chip-wan';
+  const t0 = performance.now();
+  try {
+    const res = await MicronScheduler.fetch(BASE_URL + c.endpoint, { method: 'POST', body: fd });
+    const data = await readJsonResponse(res);
+    if (data && data.csrf) CSRF_HASH = data.csrf;
+    term.textContent = (data && (data.output || data.message)) ? (data.output || data.message) : 'No output returned.';
+    badge.textContent = (data && data.success) ? 'OK' : 'ERROR';
+    badge.className = (data && data.success) ? 'mno-obj-chip mno-obj-chip-lan' : 'mno-obj-chip mno-obj-chip-wan';
+    const lat = document.getElementById('termLatencyBadge');
+    lat.textContent = Math.round(performance.now() - t0) + ' ms';
+    lat.style.display = 'inline';
+  } catch (err) {
+    term.textContent = 'Request failed: ' + err.message;
+    badge.textContent = 'ERROR';
+  }
 });
 
 // ── Keyboard Enter Handlers

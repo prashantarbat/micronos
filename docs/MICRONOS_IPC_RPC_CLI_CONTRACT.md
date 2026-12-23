@@ -24,7 +24,7 @@ from drifting.
 | Framing | **4-byte big-endian `uint32` length** followed by exactly that many UTF-8 bytes of JSON |
 | Protocol | **JSON-RPC 2.0** |
 | Client timeout | `IpcClient::TIMEOUT = 5` s connect/read/write |
-| Client read cap | `IpcClient::MAX_READ = 65536` bytes |
+| Client read cap | `IpcClient::MAX_READ = 4194304` bytes (4 MiB) |
 | Strictness | daemon: `strict_json_loads` (rejects `NaN`/`Infinity`/malformed); responses encoded with `json.dumps(..., allow_nan=False)` |
 
 Request:

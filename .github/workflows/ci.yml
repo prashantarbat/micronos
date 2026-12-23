@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 name: CI
 
 on:
@@ -32,7 +33,9 @@ jobs:
           extensions: intl, mbstring, sqlite3, pdo_sqlite, curl, sodium
           coverage: none
       - name: PHP syntax
-        run: find app system tests -name '*.php' -print0 | xargs -0 -n1 -P4 php -l > /dev/null
+        run: |
+          php -l bin/microctl
+          find app system tests -name '*.php' -print0 | xargs -0 -n1 -P4 php -l > /dev/null
       - name: Shell scripts (shellcheck, errors)
         run: |
           shellcheck --severity=error system/micron-banner system/micron-network system/micron-ready-beep \
@@ -42,6 +45,11 @@ jobs:
             packaging/live-build/config/hooks/live/*.hook.chroot
       - name: Python (ruff)
         run: pipx run ruff check system bin tools installer tests
+      - name: RPC contract sync (0 called-but-not-implemented)
+        run: |
+          out=$(python3 tools/rpc_inventory.py)
+          echo "$out"
+          echo "$out" | grep -q "called but not implemented: 0"
       - run: composer install --no-interaction --prefer-dist
       - name: PHPStan (level 5, report only until the baseline is fixed)
         continue-on-error: true

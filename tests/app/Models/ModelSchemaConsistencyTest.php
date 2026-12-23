@@ -129,9 +129,7 @@ final class ModelSchemaConsistencyTest extends BaseTestCase
      * @var array<string, string>
      */
     private const DECLARED_NOT_YET_MIGRATED = [
-        'connector_instances' => 'Phase 2 connectors — ConnectorSync.php:22',
         'connector_targets'   => 'Phase 2 connectors — ConnectorSync.php:22',
-        'connector_secrets'   => 'Phase 2 connectors — ConnectorSync.php:22',
     ];
 
     /** Only bare names are judged; anything qualified, aliased or computed is left alone. */

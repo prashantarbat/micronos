@@ -1586,4 +1586,436 @@ class Diagnostics extends BaseController
             ['ip' => '2001:db8:acad::101',      'mac' => 'bc:24:11:4d:9a:10', 'interface' => 'eth1', 'state' => 'DELAY'],
         ];
     }
+
+    // ─────────────────────────────────────────────────────────────────
+    // Diagnostic Toolkit (bounded micrond RPCs)
+    // ─────────────────────────────────────────────────────────────────
+
+    /** Helper to dispatch a toolkit RPC with consistent CSRF + mock fallback. */
+    private function dispatchToolkitRpc(string $method, array $params, callable $mockFactory)
+    {
+        if ($this->ipc->isMock()) {
+            return $this->response->setJSON($mockFactory($params) + ['mock' => true, 'csrf' => csrf_hash()]);
+        }
+
+        $response = $this->ipc->call($method, $params);
+        $result   = $response['result'] ?? null;
+
+        if (is_array($result)) {
+            return $this->response->setJSON($result + ['csrf' => csrf_hash()]);
+        }
+
+        return $this->response->setStatusCode(503)->setJSON([
+            'success' => false,
+            'status'  => 'error',
+            'message' => (string) ($response['error'] ?? 'Daemon did not respond to ' . $method),
+            'output'  => (string) ($response['error'] ?? 'Daemon unavailable.'),
+            'csrf'    => csrf_hash(),
+        ]);
+    }
+
+    public function tools()
+    {
+        return $this->dispatchToolkitRpc('diag.tools', [], static function (): array {
+            $bins = ['nmap', 'mtr', 'dig', 'whois', 'arping', 'ss', 'openssl', 'curl', 'iperf3', 'ethtool'];
+            $tools = [];
+            foreach ($bins as $b) {
+                $tools[$b] = ['binary' => $b, 'package' => $b, 'installed' => true, 'path' => '/usr/bin/' . $b];
+            }
+            return [
+                'success'       => true,
+                'status'        => 'ok',
+                'tools'         => $tools,
+                'nmap_profiles' => [
+                    'quick'      => 'Quick top ports',
+                    'top100'     => 'Top 100 TCP ports',
+                    'ports'      => 'Custom port list',
+                    'ping-sweep' => 'Host discovery only',
+                ],
+            ];
+        });
+    }
+
+    public function telnet()
+    {
+        $host    = trim((string) $this->request->getPost('host'));
+        $port    = max(1, min(65535, (int) ($this->request->getPost('port') ?: 23)));
+        $timeout = max(1, min(30, (int) ($this->request->getPost('timeout') ?: 5)));
+        $send    = (string) ($this->request->getPost('send') ?? '');
+
+        if ($host === '') {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => 'Target host is required.',
+                'csrf'    => csrf_hash(),
+            ]);
+        }
+
+        return $this->dispatchToolkitRpc('diag.telnet', [
+            'host'    => $host,
+            'port'    => $port,
+            'timeout' => $timeout,
+            'send'    => $send,
+        ], static fn (array $p): array => [
+            'success' => true,
+            'status'  => 'ok',
+            'tool'    => 'telnet',
+            'output'  => "Trying {$p['host']} port {$p['port']}/tcp ...\nConnected to {$p['host']} in 12.4 ms.\n--- banner ---\nSSH-2.0-OpenSSH_9.6p1 Debian-1 (dev mock)\n",
+            'parsed'  => ['open' => true, 'state' => 'open', 'connect_ms' => 12.4],
+        ]);
+    }
+
+    public function nmap()
+    {
+        $target      = trim((string) $this->request->getPost('target'));
+        $profile     = trim((string) ($this->request->getPost('profile') ?: 'quick'));
+        $ports       = trim((string) ($this->request->getPost('ports') ?? ''));
+        $authorized  = filter_var($this->request->getPost('authorized'), FILTER_VALIDATE_BOOLEAN);
+        $allowPublic = filter_var($this->request->getPost('allow_public'), FILTER_VALIDATE_BOOLEAN);
+
+        if ($target === '') {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => 'Scan target is required.',
+                'csrf'    => csrf_hash(),
+            ]);
+        }
+        if (! $authorized) {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'status'  => 'blocked',
+                'message' => 'Confirm that you are authorized to scan this target before running Nmap.',
+                'csrf'    => csrf_hash(),
+            ]);
+        }
+
+        return $this->dispatchToolkitRpc('diag.nmap', [
+            'target'       => $target,
+            'profile'      => $profile,
+            'ports'        => $ports,
+            'authorized'   => $authorized,
+            'allow_public' => $allowPublic,
+        ], static fn (array $p): array => [
+            'success' => true,
+            'status'  => 'ok',
+            'tool'    => 'nmap',
+            'output'  => "Starting Nmap 7.95 (dev mock) against {$p['target']} [profile: {$p['profile']}]\nPORT    STATE SERVICE REASON\n22/tcp  open  ssh     syn-ack\n80/tcp  open  http    syn-ack\n443/tcp open  https   syn-ack\nNmap done: 1 IP address (1 host up) scanned in 0.42 seconds\n",
+            'parsed'  => ['open_ports' => [
+                ['port' => 22, 'proto' => 'tcp', 'service' => 'ssh'],
+                ['port' => 80, 'proto' => 'tcp', 'service' => 'http'],
+                ['port' => 443, 'proto' => 'tcp', 'service' => 'https'],
+            ]],
+        ]);
+    }
+
+    public function nmapStart()
+    {
+        $target      = trim((string) $this->request->getPost('target'));
+        $profile     = trim((string) ($this->request->getPost('profile') ?: 'quick'));
+        $ports       = trim((string) ($this->request->getPost('ports') ?? ''));
+        $authorized  = filter_var($this->request->getPost('authorized'), FILTER_VALIDATE_BOOLEAN);
+        $allowPublic = filter_var($this->request->getPost('allow_public'), FILTER_VALIDATE_BOOLEAN);
+
+        if ($target === '' || ! $authorized) {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => 'Target and authorization confirmation are required.',
+                'csrf'    => csrf_hash(),
+            ]);
+        }
+
+        return $this->dispatchToolkitRpc('diag.nmap_start', [
+            'target'       => $target,
+            'profile'      => $profile,
+            'ports'        => $ports,
+            'authorized'   => $authorized,
+            'allow_public' => $allowPublic,
+        ], static fn (array $p): array => [
+            'success' => true,
+            'status'  => 'ok',
+            'tool'    => 'nmap',
+            'output'  => "Starting Nmap 7.95 (dev mock) against {$p['target']}\n22/tcp open ssh\n443/tcp open https\n",
+        ]);
+    }
+
+    public function mtr()
+    {
+        $host    = trim((string) $this->request->getPost('host'));
+        $cycles  = max(1, min(20, (int) ($this->request->getPost('cycles') ?: 5)));
+        $resolve = filter_var($this->request->getPost('resolve'), FILTER_VALIDATE_BOOLEAN);
+        $tcp     = filter_var($this->request->getPost('tcp'), FILTER_VALIDATE_BOOLEAN);
+        $ipproto = trim((string) ($this->request->getPost('ipproto') ?: 'ipv4'));
+
+        if ($host === '') {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => 'Target host is required.',
+                'csrf'    => csrf_hash(),
+            ]);
+        }
+
+        return $this->dispatchToolkitRpc('diag.mtr', [
+            'host'    => $host,
+            'cycles'  => $cycles,
+            'resolve' => $resolve,
+            'tcp'     => $tcp,
+            'ipproto' => $ipproto,
+        ], static fn (array $p): array => [
+            'success' => true,
+            'status'  => 'ok',
+            'tool'    => 'mtr',
+            'output'  => "Start: " . date('c') . " (dev mock)\nHOST: micron-fw                      Loss%   Snt   Last   Avg  Best  Wrst StDev\n  1.|-- 10.10.10.1                    0.0%     {$p['cycles']}    0.4   0.4   0.3   0.6   0.1\n  2.|-- {$p['host']}                  0.0%     {$p['cycles']}   11.2  11.4  10.9  12.1   0.4\n",
+            'parsed'  => ['hops' => [
+                ['hop' => 1, 'host' => '10.10.10.1', 'loss_pct' => 0.0, 'avg' => 0.4],
+                ['hop' => 2, 'host' => $p['host'], 'loss_pct' => 0.0, 'avg' => 11.4],
+            ]],
+        ]);
+    }
+
+    public function mtrStart()
+    {
+        $host    = trim((string) $this->request->getPost('host'));
+        $cycles  = max(1, min(20, (int) ($this->request->getPost('cycles') ?: 5)));
+        $resolve = filter_var($this->request->getPost('resolve'), FILTER_VALIDATE_BOOLEAN);
+        $tcp     = filter_var($this->request->getPost('tcp'), FILTER_VALIDATE_BOOLEAN);
+
+        if ($host === '') {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => 'Target host is required.',
+                'csrf'    => csrf_hash(),
+            ]);
+        }
+
+        return $this->dispatchToolkitRpc('diag.mtr_start', [
+            'host'    => $host,
+            'cycles'  => $cycles,
+            'resolve' => $resolve,
+            'tcp'     => $tcp,
+        ], static fn (array $p): array => [
+            'success' => true,
+            'status'  => 'ok',
+            'tool'    => 'mtr',
+            'output'  => "MTR stream (dev mock) -> {$p['host']} ({$p['cycles']} cycles): 0.0% loss, avg 11.4 ms\n",
+        ]);
+    }
+
+    public function dnsQuery()
+    {
+        $name   = trim((string) $this->request->getPost('name'));
+        $type   = strtoupper(trim((string) ($this->request->getPost('type') ?: 'A')));
+        $server = trim((string) ($this->request->getPost('server') ?? ''));
+        $dnssec = filter_var($this->request->getPost('dnssec'), FILTER_VALIDATE_BOOLEAN);
+        $trace  = filter_var($this->request->getPost('trace'), FILTER_VALIDATE_BOOLEAN);
+        $short  = filter_var($this->request->getPost('short'), FILTER_VALIDATE_BOOLEAN);
+
+        if ($name === '') {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => 'Domain name is required.',
+                'csrf'    => csrf_hash(),
+            ]);
+        }
+
+        return $this->dispatchToolkitRpc('diag.dns_query', [
+            'name'   => $name,
+            'type'   => $type,
+            'server' => $server,
+            'dnssec' => $dnssec,
+            'trace'  => $trace,
+            'short'  => $short,
+        ], static fn (array $p): array => [
+            'success' => true,
+            'status'  => 'ok',
+            'tool'    => 'dns',
+            'output'  => "; <<>> DiG (dev mock) <<>> {$p['name']} {$p['type']}\n;; status: NOERROR\n{$p['name']}.\t300\tIN\t{$p['type']}\t1.1.1.1\n",
+            'parsed'  => ['rcode' => 'NOERROR', 'answers' => ["{$p['name']}. 300 IN {$p['type']} 1.1.1.1"]],
+        ]);
+    }
+
+    public function whois()
+    {
+        $query = trim((string) ($this->request->getPost('object') ?? $this->request->getPost('query') ?? ''));
+        if ($query === '') {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => 'Enter a domain, IP, CIDR, or ASN (e.g. AS13335).',
+                'csrf'    => csrf_hash(),
+            ]);
+        }
+
+        return $this->dispatchToolkitRpc('diag.whois', ['object' => $query], static fn (array $p): array => [
+            'success' => true,
+            'status'  => 'ok',
+            'tool'    => 'whois',
+            'output'  => "WHOIS query (dev mock) for {$p['object']}\nOrgName: Example Network\nCountry: IN\nStatus: ALLOCATED\n",
+        ]);
+    }
+
+    public function arping()
+    {
+        $iface  = trim((string) $this->request->getPost('interface'));
+        $target = trim((string) ($this->request->getPost('target') ?? $this->request->getPost('host') ?? ''));
+        $count  = max(1, min(10, (int) ($this->request->getPost('count') ?: 3)));
+
+        if ($iface === '' || $target === '') {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => 'Interface and IPv4 target are required.',
+                'csrf'    => csrf_hash(),
+            ]);
+        }
+
+        return $this->dispatchToolkitRpc('diag.arping', [
+            'interface' => $iface,
+            'target'    => $target,
+            'count'     => $count,
+        ], static fn (array $p): array => [
+            'success' => true,
+            'status'  => 'ok',
+            'tool'    => 'arping',
+            'output'  => "ARPING {$p['target']} from {$p['interface']} (dev mock)\nUnicast reply from {$p['target']} [bc:24:11:4d:9a:10]  0.612ms\nSent {$p['count']} probes, received {$p['count']} response(s)\n",
+            'parsed'  => ['replies' => $p['count'], 'macs' => ['bc:24:11:4d:9a:10']],
+        ]);
+    }
+
+    public function sockets()
+    {
+        $listen = $this->request->getPost('listen') === null ? true : filter_var($this->request->getPost('listen'), FILTER_VALIDATE_BOOLEAN);
+        $tcp    = $this->request->getPost('tcp') === null ? true : filter_var($this->request->getPost('tcp'), FILTER_VALIDATE_BOOLEAN);
+        $udp    = $this->request->getPost('udp') === null ? true : filter_var($this->request->getPost('udp'), FILTER_VALIDATE_BOOLEAN);
+
+        return $this->dispatchToolkitRpc('diag.sockets', [
+            'listen' => $listen,
+            'tcp'    => $tcp,
+            'udp'    => $udp,
+        ], static fn (): array => [
+            'success' => true,
+            'status'  => 'ok',
+            'tool'    => 'sockets',
+            'output'  => "tcp LISTEN 0 511 0.0.0.0:80 0.0.0.0:* users:((\"apache2\",pid=812))\ntcp LISTEN 0 511 0.0.0.0:443 0.0.0.0:* users:((\"nginx\",pid=904))\nudp UNCONN 0 0 0.0.0.0:53 0.0.0.0:* users:((\"unbound\",pid=701))\n",
+            'parsed'  => ['sockets' => [
+                ['netid' => 'tcp', 'state' => 'LISTEN', 'local' => '0.0.0.0:80', 'peer' => '0.0.0.0:*', 'process' => 'apache2', 'pid' => 812],
+                ['netid' => 'tcp', 'state' => 'LISTEN', 'local' => '0.0.0.0:443', 'peer' => '0.0.0.0:*', 'process' => 'nginx', 'pid' => 904],
+                ['netid' => 'udp', 'state' => 'UNCONN', 'local' => '0.0.0.0:53', 'peer' => '0.0.0.0:*', 'process' => 'unbound', 'pid' => 701],
+            ]],
+        ]);
+    }
+
+    public function tlsProbe()
+    {
+        $host    = trim((string) $this->request->getPost('host'));
+        $port    = max(1, min(65535, (int) ($this->request->getPost('port') ?: 443)));
+        $sni     = trim((string) ($this->request->getPost('sni') ?? ''));
+        $version = trim((string) ($this->request->getPost('version') ?: 'auto'));
+
+        if ($host === '') {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => 'Target host is required.',
+                'csrf'    => csrf_hash(),
+            ]);
+        }
+
+        return $this->dispatchToolkitRpc('diag.tls_probe', [
+            'host'    => $host,
+            'port'    => $port,
+            'sni'     => $sni,
+            'version' => $version,
+        ], static fn (array $p): array => [
+            'success' => true,
+            'status'  => 'ok',
+            'tool'    => 'tls',
+            'output'  => "TLS Probe (dev mock) {$p['host']}:{$p['port']}\nProtocol : TLSv1.3\nCipher   : TLS_AES_256_GCM_SHA384\nSubject  : CN={$p['host']}\nVerify return code: 0 (ok)\n",
+            'parsed'  => ['protocol' => 'TLSv1.3', 'cipher' => 'TLS_AES_256_GCM_SHA384', 'subject' => 'CN=' . $p['host'], 'verify' => '0 (ok)'],
+        ]);
+    }
+
+    public function httpProbe()
+    {
+        $url      = trim((string) $this->request->getPost('url'));
+        $method   = strtoupper(trim((string) ($this->request->getPost('method') ?: 'HEAD')));
+        $timeout  = max(1, min(30, (int) ($this->request->getPost('timeout') ?: 10)));
+        $follow   = filter_var($this->request->getPost('follow'), FILTER_VALIDATE_BOOLEAN);
+        $insecure = filter_var($this->request->getPost('insecure'), FILTER_VALIDATE_BOOLEAN);
+
+        if ($url === '') {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => 'HTTP/HTTPS URL is required.',
+                'csrf'    => csrf_hash(),
+            ]);
+        }
+
+        return $this->dispatchToolkitRpc('diag.http', [
+            'url'      => $url,
+            'method'   => $method,
+            'timeout'  => $timeout,
+            'follow'   => $follow,
+            'insecure' => $insecure,
+        ], static fn (array $p): array => [
+            'success' => true,
+            'status'  => 'ok',
+            'tool'    => 'http',
+            'output'  => "HTTP/2 200 (dev mock)\ncontent-type: text/html; charset=utf-8\n---\nhttp_code=200\ntime_total=0.042\nurl_effective={$p['url']}\n",
+            'parsed'  => ['http_code' => 200, 'redirects' => 0, 'effective_url' => $p['url'], 'timing_ms' => ['total' => 42.0]],
+        ]);
+    }
+
+    public function iperf3()
+    {
+        $host     = trim((string) $this->request->getPost('host'));
+        $port     = max(1, min(65535, (int) ($this->request->getPost('port') ?: 5201)));
+        $time     = max(1, min(30, (int) ($this->request->getPost('time') ?: 10)));
+        $parallel = max(1, min(8, (int) ($this->request->getPost('parallel') ?: 1)));
+        $reverse  = filter_var($this->request->getPost('reverse'), FILTER_VALIDATE_BOOLEAN);
+        $udp      = filter_var($this->request->getPost('udp'), FILTER_VALIDATE_BOOLEAN);
+
+        if ($host === '') {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => 'iPerf3 server host is required.',
+                'csrf'    => csrf_hash(),
+            ]);
+        }
+
+        return $this->dispatchToolkitRpc('diag.iperf3', [
+            'host'     => $host,
+            'port'     => $port,
+            'time'     => $time,
+            'parallel' => $parallel,
+            'reverse'  => $reverse,
+            'udp'      => $udp,
+        ], static fn (array $p): array => [
+            'success' => true,
+            'status'  => 'ok',
+            'tool'    => 'iperf3',
+            'output'  => "iPerf3 (dev mock) -> {$p['host']}:{$p['port']} ({$p['time']}s, {$p['parallel']} stream(s))\nSender:   941.20 Mbit/s\nReceiver: 938.75 Mbit/s\nRetransmits: 0\n",
+            'parsed'  => ['sent_mbps' => 941.20, 'received_mbps' => 938.75, 'retransmits' => 0],
+        ]);
+    }
+
+    public function ethtool()
+    {
+        $iface = trim((string) $this->request->getPost('interface'));
+        $mode  = trim((string) ($this->request->getPost('mode') ?: 'link'));
+
+        if ($iface === '') {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => 'Interface name is required.',
+                'csrf'    => csrf_hash(),
+            ]);
+        }
+
+        return $this->dispatchToolkitRpc('diag.ethtool', [
+            'interface' => $iface,
+            'mode'      => $mode,
+        ], static fn (array $p): array => [
+            'success' => true,
+            'status'  => 'ok',
+            'tool'    => 'ethtool',
+            'output'  => "Settings for {$p['interface']} (mode: {$p['mode']}, dev mock):\n\tSpeed: 1000Mb/s\n\tDuplex: Full\n\tAuto-negotiation: on\n\tLink detected: yes\n",
+        ]);
+    }
 }

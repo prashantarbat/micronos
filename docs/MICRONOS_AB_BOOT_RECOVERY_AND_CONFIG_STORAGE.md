@@ -50,7 +50,7 @@ When the bare-metal installer (`installer/install.sh`) provisions an appliance s
 |     p1     |     p2     |     p3     |         p4         |         p5         |          p6          |
 |    ESP     | BIOS-BOOT  |    SWAP    |    MICRON_ROOT_A   |    MICRON_ROOT_B   |     MICRON_DATA      |
 |  (FAT32)   |   (Raw)    |   (Swap)   |       (ext4)       |       (ext4)       |        (ext4)        |
-|   512 MB   |    1 MB    |    4 GB    |       10 GB        |       10 GB        |    Remaining (20GB+) |
+|   512 MB   |    2 MB    |    4 GB    |       10 GB        |       10 GB        |    Remaining (20GB+) |
 +------------+------------+------------+--------------------+--------------------+----------------------+
 | /boot/efi  | GRUB Stage | Swap space | Active Root Slot A | Backup Root Slot B | Mount: /var/lib/micron
 | UEFI Boot  | Legacy MBR | System RAM | Primary Appliance  | Standby Fallback   | Config, DB, Logs, VPN
@@ -61,9 +61,9 @@ When the bare-metal installer (`installer/install.sh`) provisions an appliance s
 
 | # | Device Node | Label | Filesystem | Mount Point | Description |
 | :---: | :--- | :--- | :---: | :--- | :--- |
-| **1** | `/dev/sda1` | `ESP` | FAT32 | `/boot/efi` | EFI System Partition containing GRUB2 x86_64 binaries (`/EFI/BOOT/` and `/EFI/micron-os/`). |
-| **2** | `/dev/sda2` | `BIOS-BOOT` | Raw | *(None)* | GRUB core image embed area for legacy BIOS/MBR compatibility on hybrid systems. |
-| **3** | `/dev/sda3` | `MICRON_SWAP`| Swap | `[swap]` | Virtual memory paging area. |
+| **1** | `/dev/sda1` | `EFI` | FAT32 | `/boot/efi` | EFI System Partition containing GRUB2 x86_64 binaries (`/EFI/BOOT/` and `/EFI/micron-os/`). |
+| **2** | `/dev/sda2` | `BIOS-BOOT` | Raw | *(None)* | 2 MB GRUB core image embed area (`ef02`) for legacy BIOS/MBR compatibility on hybrid systems. |
+| **3** | `/dev/sda3` | `SWAP` | Swap | `[swap]` | Virtual memory paging area. |
 | **4** | `/dev/sda4` | `MICRON_ROOT_A`| ext4 | `/` *(Active A)* | **Operating System Slot A:** Linux kernel, PHP 8.4 runtime, Web GUI, and core system daemons. |
 | **5** | `/dev/sda5` | `MICRON_ROOT_B`| ext4 | `/` *(Active B)* | **Operating System Slot B:** Complete second system root for atomic upgrades and failover. |
 | **6** | `/dev/sda6` | `MICRON_DATA` | ext4 | `/var/lib/micron` | **Persistent Storage Partition:** Carries configuration database, TLS certs, logs, and user data. |
@@ -349,16 +349,19 @@ micron-slot-rescue b
 ### 8.3 Single-File Backup & Restore (`microctl`)
 ```bash
 # Create an encrypted configuration backup (.mbk.enc)
-microctl backup create /root/firewall_backup.mbk.enc --password "SecurePassphrase123"
+microctl backup create --encrypt --passphrase "SecurePassphrase123" --out /root
+
+# Create a scheduled encrypted backup using a 0600 passphrase file with retention
+php spark backup:create --encrypt --passphrase-file /etc/micron/backup.passphrase --retain 14
 
 # Create a plain JSON backup (.mbk)
-microctl backup create /root/firewall_backup.mbk
+microctl backup create --out /root
 
 # Restore an existing backup archive
 microctl backup restore /root/firewall_backup.mbk
 
-# Inspect hardware NIC differences before restoring
-microctl backup inspect /root/firewall_backup.mbk
+# Verify every registered backup archive's SHA-256 checksum
+microctl backup verify --strict
 ```
 
 ### 8.4 Checking SQLite Configuration Database

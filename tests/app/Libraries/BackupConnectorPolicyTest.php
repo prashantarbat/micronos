@@ -82,8 +82,12 @@ final class BackupConnectorPolicyTest extends CIUnitTestCase
 
     protected function tearDown(): void
     {
-        $this->db->query('DROP TABLE IF EXISTS ' . $this->db->prefixTable('connector_secrets'));
-        $this->db->query('DROP TABLE IF EXISTS ' . $this->db->prefixTable('connector_instances'));
+        if ($this->db->tableExists('connector_secrets')) {
+            $this->db->table('connector_secrets')->truncate();
+        }
+        if ($this->db->tableExists('connector_instances')) {
+            $this->db->table('connector_instances')->truncate();
+        }
         $this->db->resetDataCache();
 
         @unlink($this->keyPath);

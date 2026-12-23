@@ -811,7 +811,7 @@ RPC_TRUSTED_USERS = ("root", "www-data")
 # `configure`. tests/test_micrond_rpc_contract.py fails when a handler that
 # sounds read-only or destructive is left to the default.
 RPC_READ_METHODS = frozenset({
-    "system.ping", "system.info", "system.health", "system.updates_check", "hardware.nics", "network.status",
+    "system.ping", "system.info", "system.health", "system.updates_check", "system.slot_status", "hardware.nics", "network.status",
     "ospf.status",
     "system.service_logs", "system.services_status", "system.cron_logs",
     "system.rpc_methods", "system.package_list",
@@ -3705,6 +3705,74 @@ class RpcHandler(NetworkMixin, OpsMixin, ToolkitMixin):
             "version": self.MICRONOS_VERSION,
             "steps": steps,
             "warnings": warnings,
+        }
+
+    async def rpc_system_slot_status(self, params: Dict[str, Any]) -> Dict[str, Any]:
+        """Return active/standby A/B root slot state and GRUB health flags."""
+        active = "A"
+        slot_file = "/etc/micron/boot-slot"
+        if os.path.isfile(slot_file):
+            try:
+                raw = open(slot_file, encoding="utf-8").read().strip().upper()
+                if raw in ("A", "B"):
+                    active = raw
+            except OSError:
+                pass
+
+        standby = "B" if active == "A" else "A"
+        grub_vars: Dict[str, str] = {}
+        try:
+            res = self._run(["grub-editenv", "/boot/grub/grubenv", "list"])
+            if res.returncode == 0:
+                for line in (res.stdout or "").splitlines():
+                    if "=" in line:
+                        k, v = line.split("=", 1)
+                        grub_vars[k.strip()] = v.strip()
+        except Exception:
+            pass
+
+        return {
+            "success": True,
+            "status": "ok",
+            "active_slot": active,
+            "standby_slot": standby,
+            "next_slot": grub_vars.get("micron_slot", active).upper(),
+            "slot_a_ok": grub_vars.get("micron_a_ok", "1") == "1",
+            "slot_b_ok": grub_vars.get("micron_b_ok", "1") == "1",
+            "healthy": os.path.isfile("/run/micron/slot-healthy"),
+        }
+
+    async def rpc_system_slot_switch(self, params: Dict[str, Any]) -> Dict[str, Any]:
+        """Stage the next boot to target A/B root slot (`A` or `B`)."""
+        target = str(params.get("slot") or "").strip().upper()
+        if target not in ("A", "B"):
+            return {"success": False, "status": "error", "message": "slot must be 'A' or 'B'"}
+
+        slot_bin = OpsMixin._which("micron-slot")
+        if slot_bin:
+            res = self._run([slot_bin, "switch", target.lower()])
+            return {
+                "success": res.returncode == 0,
+                "status": "switched" if res.returncode == 0 else "error",
+                "target_slot": target,
+                "message": (res.stdout or res.stderr or f"Next boot staged to Slot {target}").strip(),
+            }
+
+        grub_bin = OpsMixin._which("grub-editenv")
+        if grub_bin and os.path.isfile("/boot/grub/grubenv"):
+            res = self._run([grub_bin, "/boot/grub/grubenv", "set", f"micron_slot={target.lower()}"])
+            return {
+                "success": res.returncode == 0,
+                "status": "switched" if res.returncode == 0 else "error",
+                "target_slot": target,
+                "message": f"GRUB next boot set to Slot {target}." if res.returncode == 0 else (res.stderr or "grub-editenv failed").strip(),
+            }
+
+        return {
+            "success": True,
+            "status": "simulated",
+            "target_slot": target,
+            "message": f"Simulated slot switch to Slot {target} (micron-slot/grubenv not present).",
         }
 
     # ------------------ Network Interface Methods ------------------
@@ -12113,6 +12181,129 @@ class RpcHandler(NetworkMixin, OpsMixin, ToolkitMixin):
             }
         except Exception:
             return {"success": True, "zone_tag": tag, "active_authorized_ips": 0}
+
+    async def rpc_captive_watchdog_sync(self, params: Dict[str, Any]) -> Dict[str, Any]:
+        """Enforce hard expiry and data-quota limits across active captive sessions.
+
+        Evicts expired or over-quota sessions from kernel nftables sets via
+        ``rpc_captive_revoke`` and marks them closed in SQLite. Safe when the
+        database or ``captive_sessions`` table does not exist yet.
+        """
+        db_path = str(
+            params.get("db_path")
+            or os.environ.get("MICRON_DB_PATH")
+            or "/usr/local/micron/writable/micron_config.db"
+        )
+        dry_run = bool(params.get("dry_run", False))
+        if not os.path.isfile(db_path):
+            return {
+                "success": True,
+                "status": "skipped",
+                "reason": "database_missing",
+                "checked": 0,
+                "revoked": 0,
+                "revoked_sessions": [],
+            }
+
+        now_dt = datetime.datetime.now(datetime.timezone.utc)
+        now_iso = now_dt.strftime("%Y-%m-%d %H:%M:%S")
+        checked = 0
+        revoked: List[Dict[str, Any]] = []
+
+        try:
+            conn = sqlite3.connect(db_path, timeout=5.0)
+            conn.row_factory = sqlite3.Row
+            try:
+                cur = conn.cursor()
+                tbl = cur.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table' AND name='captive_sessions'"
+                ).fetchone()
+                if not tbl:
+                    return {
+                        "success": True,
+                        "status": "skipped",
+                        "reason": "table_missing",
+                        "checked": 0,
+                        "revoked": 0,
+                        "revoked_sessions": [],
+                    }
+
+                cols = {r[1] for r in cur.execute("PRAGMA table_info(captive_sessions)").fetchall()}
+                rows = cur.execute(
+                    """
+                    SELECT s.*, COALESCE(z.slug, 'default') AS zone_tag
+                    FROM captive_sessions s
+                    LEFT JOIN captive_zones z ON z.id = s.zone_id
+                    WHERE s.status = 'active'
+                    """
+                ).fetchall()
+
+                for row in rows:
+                    checked += 1
+                    row_d = dict(row)
+                    reason = None
+
+                    expires_at = str(row_d.get("expires_at") or "").strip()
+                    if expires_at:
+                        try:
+                            exp_clean = expires_at.replace("T", " ").replace("Z", "")[:19]
+                            exp_dt = datetime.datetime.strptime(exp_clean, "%Y-%m-%d %H:%M:%S").replace(
+                                tzinfo=datetime.timezone.utc
+                            )
+                            if exp_dt <= now_dt:
+                                reason = "expired"
+                        except ValueError:
+                            pass
+
+                    if reason is None:
+                        quota = int(row_d.get("quota_bytes") or 0)
+                        used = int(row_d.get("bytes_in") or 0) + int(row_d.get("bytes_out") or 0)
+                        if quota > 0 and used >= quota:
+                            reason = "quota_exceeded"
+
+                    if reason is None:
+                        continue
+
+                    ip = str(row_d.get("ip_address") or row_d.get("client_ip") or "")
+                    mac = str(row_d.get("mac_address") or row_d.get("client_mac") or "")
+                    tag = str(row_d.get("zone_tag") or "default")
+
+                    if not dry_run:
+                        await self.rpc_captive_revoke({"zone_tag": tag, "ip": ip, "mac": mac})
+                        if "ended_at" in cols:
+                            cur.execute(
+                                "UPDATE captive_sessions SET status = ?, ended_at = ? WHERE id = ?",
+                                (reason, now_iso, row_d["id"]),
+                            )
+                        else:
+                            cur.execute(
+                                "UPDATE captive_sessions SET status = ? WHERE id = ?",
+                                (reason, row_d["id"]),
+                            )
+
+                    revoked.append({
+                        "id": row_d["id"],
+                        "zone_tag": tag,
+                        "ip": ip,
+                        "mac": mac,
+                        "reason": reason,
+                    })
+
+                if not dry_run and revoked:
+                    conn.commit()
+            finally:
+                conn.close()
+        except Exception as exc:
+            return {"success": False, "status": "error", "error": str(exc)}
+
+        return {
+            "success": True,
+            "status": "ok",
+            "dry_run": dry_run,
+            "checked": checked,
+            "revoked": len(revoked),
+            "revoked_sessions": revoked,
+        }
 
 
 

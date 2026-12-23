@@ -732,6 +732,21 @@ $routes->group('diag', ['filter' => 'permission:system.info.view'], function ($r
     $r->post('route-lookup', 'Diagnostics::routeLookup', ['filter' => 'permission:diag.ping']);
     $r->post('port-probe', 'Diagnostics::portProbe', ['filter' => 'permission:diag.ping']);
     $r->post('dns-benchmark', 'Diagnostics::dnsBenchmark', ['filter' => 'permission:diag.ping']);
+    // Diagnostic Toolkit (bounded daemon RPCs: telnet, nmap, mtr, dns_query, whois, arping, sockets, tls, http, iperf3, ethtool)
+    $r->get('tools', 'Diagnostics::tools');
+    $r->post('telnet', 'Diagnostics::telnet', ['filter' => 'permission:diag.telnet']);
+    $r->post('nmap', 'Diagnostics::nmap', ['filter' => 'permission:diag.scan']);
+    $r->post('nmap/start', 'Diagnostics::nmapStart', ['filter' => 'permission:diag.scan']);
+    $r->post('mtr', 'Diagnostics::mtr', ['filter' => 'permission:diag.ping']);
+    $r->post('mtr/start', 'Diagnostics::mtrStart', ['filter' => 'permission:diag.ping']);
+    $r->post('dns-query', 'Diagnostics::dnsQuery', ['filter' => 'permission:diag.ping']);
+    $r->post('whois', 'Diagnostics::whois', ['filter' => 'permission:diag.ping']);
+    $r->post('arping', 'Diagnostics::arping', ['filter' => 'permission:diag.ping']);
+    $r->post('sockets', 'Diagnostics::sockets', ['filter' => 'permission:diag.arp.view']);
+    $r->post('tls-probe', 'Diagnostics::tlsProbe', ['filter' => 'permission:diag.tls']);
+    $r->post('http-probe', 'Diagnostics::httpProbe', ['filter' => 'permission:diag.http']);
+    $r->post('iperf3', 'Diagnostics::iperf3', ['filter' => 'permission:diag.iperf']);
+    $r->post('ethtool', 'Diagnostics::ethtool', ['filter' => 'permission:diag.arp.view']);
     $r->get('logs', 'Diagnostics::logs', ['filter' => 'permission:diag.logs.view']);
     $r->get('logs/data', 'Diagnostics::logsData', ['filter' => 'permission:diag.logs.view']);
     $r->get('audit', 'Diagnostics::audit', ['filter' => 'permission:diag.audit.view']);
@@ -743,6 +758,18 @@ $routes->group('diag', ['filter' => 'permission:system.info.view'], function ($r
 
     $r->post('states/kill', 'Diagnostics::killState', ['filter' => 'permission:system.settings.edit']);
     $r->post('states/kill-host', 'Diagnostics::killHostStates', ['filter' => 'permission:system.settings.edit']);
+});
+
+// ---- Prometheus / OpenMetrics Exporter (session or Bearer token) ----
+$routes->get('metrics', 'Metrics::index');
+
+// ---- Connector Platform (Phase 2 UI) ----
+$routes->group('connectors', ['filter' => 'permission:connectors.view'], function ($r) {
+    $r->get('/', 'Connectors::index');
+    $r->post('create', 'Connectors::create', ['filter' => 'permission:connectors.manage']);
+    $r->post('(:segment)/sync', 'Connectors::sync/$1', ['filter' => 'permission:connectors.manage']);
+    $r->post('(:segment)/toggle', 'Connectors::toggle/$1', ['filter' => 'permission:connectors.manage']);
+    $r->post('(:segment)/delete', 'Connectors::delete/$1', ['filter' => 'permission:connectors.manage']);
 });
 
 // ---- System ----
@@ -1007,6 +1034,7 @@ $routes->group('system', ['filter' => 'permission:dashboard.view'], function ($r
     $r->get('updates', 'SystemUpdate::index');
     $r->post('updates/check', 'SystemUpdate::check', ['filter' => 'permission:system.settings.edit']);
     $r->post('updates/upgrade', 'SystemUpdate::upgrade', ['filter' => 'permission:system.settings.edit']);
+    $r->post('updates/switch-slot', 'SystemUpdate::switchSlot', ['filter' => 'permission:system.settings.edit']);
     // LDAP / Active Directory
     $r->post('ldap/save', 'SystemSettings::saveLdap', ['filter' => 'permission:system.settings.edit']);
     $r->post('ldap/test', 'SystemSettings::testLdap', ['filter' => 'permission:system.settings.edit']);

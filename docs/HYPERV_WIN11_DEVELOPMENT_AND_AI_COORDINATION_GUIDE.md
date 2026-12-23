@@ -187,12 +187,13 @@ MicronOS boots exclusively via modern UEFI (`x86_64-efi`) and GRUB2. In Hyper-V,
 
 ### 4.1 Sizing Calculations & Disk Preflight
 The real installer (`installer/install.sh`) performs an automated preflight check on disk capacity:
-- Partition 1: `ESP` (512 MiB)
-- Partition 2: `Swap` (4,096 MiB / 4 GiB)
-- Partition 3: `Root Slot A` (10,240 MiB / 10 GiB)
-- Partition 4: `Root Slot B` (10,240 MiB / 10 GiB)
-- Partition 5: `Data Partition` (minimum 2,048 MiB)
-- **Minimum Disk Required:** $512 + 4096 + 2 \times 10240 + 2048 = 27,136\text{ MiB}$ (~26.5 GiB).
+- Partition 1: `EFI` (512 MiB)
+- Partition 2: `BIOS Boot` (2 MiB, type `ef02`)
+- Partition 3: `Swap` (4,096 MiB / 4 GiB)
+- Partition 4: `Root Slot A` (10,240 MiB / 10 GiB)
+- Partition 5: `Root Slot B` (10,240 MiB / 10 GiB, cloned from Slot A at install)
+- Partition 6: `Data Partition` (remainder, minimum 2,048 MiB)
+- **Minimum Disk Required:** ~26.5 GiB (32 GB VHDX recommended).
 
 A **32 GB** VHDX virtual disk comfortably satisfies this requirement.
 
@@ -203,7 +204,7 @@ Run this script to provision the virtual machine with optimal sizing for firewal
 $vmName   = "MicronOS-Dev"
 $vmPath   = "C:\Hyper-V\Virtual Machines"
 $vhdPath  = "C:\Hyper-V\Virtual Hard Disks\MicronOS-Dev.vhdx"
-$isoPath  = "D:\laragon\www\micronos\micronos-0.1.23-amd64.hybrid.iso" # Update path if stored elsewhere
+$isoPath  = "D:\laragon\www\micronos\micronos-1.0.0-amd64.hybrid.iso" # Update path if stored elsewhere (or build via tools\build-iso.cmd)
 
 # Ensure destination folders exist
 New-Item -ItemType Directory -Force -Path "C:\Hyper-V\Virtual Machines", "C:\Hyper-V\Virtual Hard Disks" | Out-Null

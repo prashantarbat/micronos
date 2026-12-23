@@ -143,7 +143,7 @@ class SystemSettings extends BaseController
                   'webgui_login_banner_enabled','webgui_sticky_header_enabled',
                   'webgui_sticky_blink_enabled',
                   'ssh_root_login','notif_email_enabled','ipv6_enabled',
-                  'telemetry_enabled'] as $checkbox) {
+                  'telemetry_enabled','metrics_enabled','gui_https_enabled'] as $checkbox) {
             $post[$checkbox] = isset($post[$checkbox]) ? 1 : 0;
         }
 
@@ -197,6 +197,19 @@ class SystemSettings extends BaseController
         $certIdNow     = isset($post['webgui_cert_id']) ? (int) $post['webgui_cert_id'] : $certIdWas;
 
         $this->model->saveSettings($post);
+
+        // Hostname or organisation changed: tell micronos.microninfo.com now,
+        // not at the next daily check-in.
+        foreach (\App\Libraries\InstallCheckin::SYNCED_SETTINGS as $field) {
+            if (array_key_exists($field, $post) && (string) $post[$field] !== (string) ($previous[$field] ?? '')) {
+                try {
+                    (new \App\Libraries\InstallCheckin())->sendSoon();
+                } catch (\Throwable $e) {
+                    log_message('warning', 'Install check-in after save not started: {msg}', ['msg' => $e->getMessage()]);
+                }
+                break;
+            }
+        }
 
         // Apply SSH daemon settings (port, authentication, root login)
         $applier = $this->applier();

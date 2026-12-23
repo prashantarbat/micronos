@@ -551,14 +551,15 @@ first would otherwise be refused 403. That whole path — the two forms posting 
 fields, the poll appending only what it brought, the finish standing the poll down, the
 hash hand-off, the three refusals, the outage that backs off, and one stream at a time —
 is driven in Node by `tests/js/diagnostics_terminal_harness.mjs` (see §8).
-| WireGuard Peers | `/diagnostics/wgpeers` | interface |
-| DHCP Leases | `/diagnostics/dhcpleases` | server |
+The Diagnostic Toolkit endpoints (`/diag/tools`, `/diag/telnet`, `/diag/nmap`, `/diag/mtr`,
+`/diag/dns-query`, `/diag/whois`, `/diag/arping`, `/diag/sockets`, `/diag/tls-probe`,
+`/diag/http-probe`, `/diag/iperf3`, `/diag/ethtool`) are also exposed in the **Advanced Toolkit** tab.
 
 ---
 
 ### 2.27 System Settings & Appearance
 
-**File:** `app/Controllers/SystemSettings.php` | **Route:** `/system/settings`
+**File:** `app/Controllers/SystemSettings.php` | **Route:** `/system`
 
 | Category | Settings |
 | :--- | :--- |
@@ -815,9 +816,9 @@ Generates `/etc/unbound/unbound.conf`, `local-zones/sinkhole.conf` (blocklist en
 
 **File:** `app/Libraries/IpcClient.php` (29,729 bytes — most connected node: 83 graph edges)
 
-Primary gateway: PHP management plane <-> `micrond` daemon via Unix Domain Socket / JSON-RPC 2.0. All calls return `['ok' => bool, 'data' => mixed, 'error' => string]`.
+Primary gateway: PHP management plane <-> `micrond` daemon via Unix Domain Socket / JSON-RPC 2.0. All calls return `['result' => mixed, 'error' => ?string]`.
 
-**Dev mode:** `MICRONOS_IPC_MOCK=true` in `.env` returns realistic fake data without a live Linux system.
+**Dev mode:** `MICRON_IPC_MOCK=1` in `.env` (or running on non-Linux dev workstations) returns realistic fake data without a live Linux system.
 
 **Key method groups:**
 ```php

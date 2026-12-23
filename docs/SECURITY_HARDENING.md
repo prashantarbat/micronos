@@ -24,9 +24,15 @@ list after installation and review it after every major change.
       expose them on WAN.
 - [ ] If remote administration is needed, connect through WireGuard or IPsec
       first, then manage over the tunnel.
-- [ ] Install a certificate from your own CA or Let's Encrypt for the web UI
-      (Certificates, `/certificates`).
+- [ ] Enable HTTPS for the management web UI on port 8443 using
+      `system/micron-gui-https.conf` with a certificate from your own CA or
+      Let's Encrypt (port 443 remains reserved for the Clientless Gateway).
 - [ ] Set a session timeout that fits your policy (System Settings, `/system`).
+- [ ] If you enable Prometheus scraping at `/metrics`, set a strong
+      `MICRON_METRICS_TOKEN` environment variable and restrict scraping to your
+      monitoring host.
+- [ ] For air-gapped or strict-privacy deployments, disable the opt-out Install
+      Check-in in **System → Networking** or with `php spark micron:checkin --disable`.
 
 ## 3. Clientless Gateway (ZTNA)
 
@@ -56,8 +62,10 @@ sign-in page at `/vpn/clientless-gateway/login`.
 - [ ] Apply Micron OS updates promptly. The A/B slots let you roll back if an
       update misbehaves.
 - [ ] Check CVE Advisories (`/security/cve`) after each update.
-- [ ] Schedule encrypted configuration backups and store a copy off the
-      appliance. Test a restore on a spare box or VM.
+- [ ] Schedule encrypted configuration backups using a `0600` passphrase file
+      and automatic retention (for example:
+      `php spark backup:create --encrypt --passphrase-file /etc/micron/backup.passphrase --retain 14`),
+      and copy archives off the appliance. Test a restore on a spare box or VM.
 
 ## 6. Physical security
 

@@ -524,13 +524,58 @@ if (!function_exists('stickyColor')) {
           </div>
         </div>
         <div style="margin-top:14px; font-size:0.78rem; color:var(--text-secondary); line-height:1.7;">
-          <strong style="color:var(--text-primary);">What is sent:</strong> Micron Appliance ID, hostname, Micron OS version, uptime, boot slot, number of active firewall rules, when the configuration was last saved, kernel, CPU model and cores, memory, disk size, number of network ports, timezone and whether it runs in a VM.
+          <strong style="color:var(--text-primary);">What is sent:</strong> Micron Appliance ID, hostname, Micron OS version, uptime, boot slot, number of active firewall rules, when the configuration was last saved, kernel, CPU model and cores, memory, disk size, number of network ports, timezone and whether it runs in a VM, plus the <strong>organisation details</strong> from the Organisation tab (organisation / client name, primary contact name, email, phone, address, city, state, country and coordinates) when they are filled in. Saving a new hostname or organisation details sends a check-in straight away.
           The website also records the <strong>public IP</strong> the report comes from and looks up its approximate country, city and ISP.
-          <strong style="color:var(--text-primary);">Never sent:</strong> firewall rules, traffic, logs, user names, passwords, keys or organisation details.
+          <strong style="color:var(--text-primary);">Never sent:</strong> firewall rules, traffic, logs, user names, passwords or keys.
           See exactly what would be sent with <code style="font-family:var(--font-mono);">php spark micron:checkin --show</code>.
         </div>
         <div style="margin-top:12px; padding:10px 14px; border-radius:8px; background:var(--color-surface-3); border:1px solid var(--color-border); font-size:0.75rem; color:var(--text-muted);">
           Last sent: <?= esc(($settings['telemetry_last_at'] ?? '') ?: 'never') ?><?php if (! empty($settings['telemetry_last_status'])): ?> &bull; Last result: <?= esc($settings['telemetry_last_status']) ?><?php endif; ?>
+        </div>
+      </div>
+    </div>
+
+    <?php
+      $metricsOn    = (int) sv('metrics_enabled', $settings, 0) === 1;
+      $metricsToken = (string) sv('metrics_token', $settings, '');
+      $guiHttpsOn   = (int) sv('gui_https_enabled', $settings, 0) === 1;
+    ?>
+    <div class="card card-glass" style="margin-bottom:20px;" id="observability-metrics">
+      <div class="card-header">
+        <span class="card-title">
+          <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+          Observability (Prometheus <code>/metrics</code>) &amp; Management HTTPS (8443)
+        </span>
+      </div>
+      <div class="card-body">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:14px; margin-bottom:14px;">
+          <div style="display:flex; align-items:center; gap:14px; padding:12px 14px; background:var(--color-surface-3); border:1px solid var(--color-border); border-radius:8px;">
+            <label class="toggle-switch" style="margin:0;">
+              <input type="checkbox" name="metrics_enabled" id="metrics_enabled" value="1" <?= $metricsOn ? 'checked' : '' ?>>
+              <span class="toggle-slider"></span>
+            </label>
+            <div>
+              <div style="font-size:0.85rem; font-weight:600; color:var(--text-primary);">Prometheus Bearer Token Access</div>
+              <div style="font-size:0.74rem; color:var(--text-muted);">Allow headless scraping of <code>/metrics</code> with the token below.</div>
+            </div>
+          </div>
+          <div style="display:flex; align-items:center; gap:14px; padding:12px 14px; background:var(--color-surface-3); border:1px solid var(--color-border); border-radius:8px;">
+            <label class="toggle-switch" style="margin:0;">
+              <input type="checkbox" name="gui_https_enabled" id="gui_https_enabled" value="1" <?= $guiHttpsOn ? 'checked' : '' ?>>
+              <span class="toggle-slider"></span>
+            </label>
+            <div>
+              <div style="font-size:0.85rem; font-weight:600; color:var(--text-primary);">Management HTTPS Proxy (Port 8443)</div>
+              <div style="font-size:0.74rem; color:var(--text-muted);">Uses <code>system/micron-gui-https.conf</code> alongside ZTNA on 443.</div>
+            </div>
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label" for="metrics_token">Prometheus Scrape Bearer Token</label>
+          <div style="display:flex; gap:8px;">
+            <input type="text" id="metrics_token" name="metrics_token" class="form-control" style="font-family:var(--font-mono); font-size:0.82rem;" value="<?= esc($metricsToken) ?>" placeholder="Click Generate to create a 32-byte token">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="(function(){var a=new Uint8Array(24);crypto.getRandomValues(a);document.getElementById('metrics_token').value=Array.from(a,b=>b.toString(16).padStart(2,'0')).join('');})();">Generate</button>
+          </div>
         </div>
       </div>
     </div>

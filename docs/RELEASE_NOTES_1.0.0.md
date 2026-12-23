@@ -24,8 +24,15 @@ management interface, built to survive hard power loss at remote sites.
   server with RADIUS, QoS, SNMP and multicast.
 - **Security services**: IDS, web filtering, application identification, SSL
   inspection, threat intelligence and CVE advisories.
+- **Operations & extensibility**: pfSense-style console interface assignment
+  (optional VLANs and link-up auto-detect), browser Web Terminal
+  (`micron-terminald`), and Plugin & Package Manager with signed catalogue
+  verification.
 - **Resilience**: A/B root slots with health-checked rollback, transactional
   configuration with revision history, and encrypted backups.
+- **Onboarding & telemetry**: Micron OS Licence Agreement (`EULA.txt`) shown
+  before installation and on first web sign-in, plus opt-out Install Check-in
+  ([INSTALL_CHECKIN.md](INSTALL_CHECKIN.md)).
 
 ## High availability
 

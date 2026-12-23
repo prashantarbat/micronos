@@ -42,6 +42,8 @@ class SystemSettingsModel extends Model
         'ipv6_enabled',
         // Install check-in (micron:checkin writes the last_* columns itself)
         'telemetry_enabled',
+        // Observability & opt-in HTTPS management proxy
+        'metrics_enabled', 'metrics_token', 'gui_https_enabled',
         // Licence agreement acceptance (Eula controller)
         'eula_version', 'eula_accepted_at', 'eula_accepted_by',
         // Misc

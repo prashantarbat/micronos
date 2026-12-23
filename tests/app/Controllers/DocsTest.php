@@ -56,9 +56,12 @@ final class DocsTest extends CIUnitTestCase
             'plugins'      => 'Navigation menus contributed by plugins',
             'connectors'   => 'Encrypted Secret Store',
             'threats'      => 'Assets &amp; Trust Boundaries',
-            'install'      => 'Run the installer',
-            'hardening'    => 'Management access',
+            'install'       => 'Run the installer',
+            'hardening'     => 'Management access',
             'release-notes' => 'Sync to Peer',
+            'recovery'      => 'Inherent System Resilience',
+            'roadmap'       => 'Roadmap',
+            'versioning'    => 'Semantic Versioning',
         ];
 
         foreach ($expectations as $slug => $needle) {

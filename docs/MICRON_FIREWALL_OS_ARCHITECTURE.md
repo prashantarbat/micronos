@@ -2276,4 +2276,4 @@ LEEF:2.0|MicronOS|SecurityAppliance|24.1|FIREWALL_PASS|src=192.168.1.100	dst=1.1
 
 *Document Version:* 2.2.0 (WAN Access, PPPoE/RADIUS/EAP-TLS & Internet Service Database)  
 *Project:* Micron Firewall OS (MicronOS)  
-*License:* Proprietary / Open Enterprise Architecture  
+*License:* Apache License, Version 2.0  

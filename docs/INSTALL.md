@@ -48,19 +48,21 @@ kickstart install must set `ACCEPT_EULA="yes"`. Then come five steps:
 1. **Welcome and keyboard.**
 2. **Time zone.**
 3. **Storage.** Pick the target disk and a layout. The recommended layout is
-   *Guided A/B Dual Slot*: a 512 MB EFI partition, 4 GB swap, two 10 GB root
-   slots (A is active, B is the standby and upgrade slot) and the rest of the
-   disk for persistent data in `/var/lib/micron`. **Everything on the target
-   disk is erased.**
+   *Guided A/B Dual Slot*: a 512 MB EFI partition, a 2 MB BIOS boot partition,
+   4 GB swap, two 10 GB root slots (A is active, B is the standby and upgrade
+   slot) and the rest of the disk for persistent data in `/var/lib/micron`.
+   **Everything on the target disk is erased.**
 4. **Administrator password.** This one password is used for the web UI
    account `Ministrator` and for the console accounts `ministrator` and `root`.
    There is no default: enter it twice, at least 8 characters. The published
    factory password is refused. A kickstart install without `ADMIN_PW`
    generates a random password, shows it at the end and saves it to
    `/etc/micron/initial-admin-password` (delete that file after first sign-in).
-5. **Network.** Nothing is assigned by default. You choose the WAN and LAN
-   ports on the console after the first boot (section 5). A kickstart file
-   can set `WAN_IF` / `LAN_IF` instead.
+5. **Partitioning and deployment.** Partitions the disk, deploys the OS into
+   both A/B slots, and installs the bootloader. Network interfaces are left
+   unassigned by default—you choose the WAN and LAN ports on the console after
+   the first boot (section 5), unless a kickstart file sets `WAN_IF` /
+   `LAN_IF`.
 
 Before it partitions the disk, the installer also says what the **install
 check-in** sends (appliance ID, hostname, version, uptime, boot slot, rule
@@ -101,9 +103,9 @@ accept password logins as `root`: sign in as `ministrator` instead.
 ## 6. First login
 
 1. Connect a computer to the LAN port.
-2. Browse to `https://<LAN address>/` shown on the console banner. The
-   appliance uses a self-signed certificate until you install your own, so
-   your browser will warn once.
+2. Browse to `http://<LAN address>/` shown on the console banner (the
+   management web UI runs on port 80; port 443 is reserved for the Clientless
+   Gateway).
 3. Sign in as `Ministrator` with the password you set during installation.
 4. The first sign-in opens the **licence agreement**. An administrator ticks
    *I have read and accept* and chooses **Accept**; until then no other page
@@ -112,7 +114,7 @@ accept password logins as `root`: sign in as `ministrator` instead.
 5. Then, in this order:
    - Enable two-step verification for your account (`/profile`).
    - Set the hostname, DNS servers and time zone (System Settings, `/system`).
-   - Install a trusted certificate for the web UI (Certificates, `/certificates`).
+   - Install a trusted certificate for the Clientless Gateway (Certificates, `/certificates`).
    - Review the default firewall policies (`/firewall/rules`).
    - Take a first configuration backup (Backup & Restore, `/backup`).
 

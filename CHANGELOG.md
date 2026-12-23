@@ -8,6 +8,21 @@ All notable changes to Micron OS are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Diagnostic Toolkit Web UI (`Diagnostics > Advanced Toolkit`), fine-grained
+  RBAC migration (`000161`: `diag.telnet`, `diag.scan`, `diag.tls`, `diag.http`,
+  `diag.iperf`), 14 `/diag/*` endpoints, and `microctl diag` CLI subcommands.
+- Captive Portal session watchdog RPC (`captive.watchdog_sync`) in `micrond.py`
+  to evict expired and over-quota client sessions from nftables sets.
+- Automated encrypted scheduled backup options on `php spark backup:create`
+  (`--passphrase-file`, `--passphrase-env`, and `--retain <N>`).
+- Prometheus / OpenMetrics exporter at `GET /metrics` (guarded by operator
+  session or `MICRON_METRICS_TOKEN` Bearer token).
+- Connector Platform Phase 2 database tables & permissions (`000162`) and
+  `/connectors` Web UI.
+- Shared Plugin Workspace partials (`_workspace_header.php`, `_configure.php`)
+  and unified Micron OS theme tokens for WireGuard tabs and cards.
+- GitHub Actions CI workflow (`.github/workflows/ci.yml`) running PHPUnit,
+  Python daemon tests, installer shell tests, and `tools/rpc_inventory.py`.
 - Micron OS Licence Agreement (`EULA.txt`, version 1.0). The installer shows
   it before any step with **Accept** / **Decline** (Decline stops before any
   disk is touched; kickstart needs `ACCEPT_EULA="yes"`), and the web interface

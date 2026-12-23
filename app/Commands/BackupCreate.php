@@ -18,7 +18,7 @@ class BackupCreate extends BaseCommand
     protected $group       = 'MicronOS';
     protected $name        = 'backup:create';
     protected $description = 'Generates an atomic configuration backup archive.';
-    protected $usage       = 'backup:create [--encrypt] [--passphrase <password>] [--description <text>] [--out <directory>]';
+    protected $usage       = 'backup:create [--encrypt] [--passphrase <password>|--passphrase-file <path>|--passphrase-env] [--retain <count>] [--description <text>] [--out <directory>]';
 
     /**
      * Policed for the same reason the Web UI polices it: the passphrase is what
@@ -28,14 +28,31 @@ class BackupCreate extends BaseCommand
 
     public function run(array $params)
     {
-        $passphrase  = $this->optionString($params, 'passphrase');
-        $description = $this->optionString($params, 'description') ?: 'Console Configuration Snapshot';
-        $out         = $this->optionString($params, 'out');
+        $passphrase     = $this->optionString($params, 'passphrase');
+        $passphraseFile = $this->optionString($params, 'passphrase-file');
+        $retainRaw      = $this->optionString($params, 'retain');
+        $retain         = $retainRaw !== '' ? max(0, (int) $retainRaw) : 0;
+        $description    = $this->optionString($params, 'description') ?: 'Console Configuration Snapshot';
+        $out            = $this->optionString($params, 'out');
+
+        if ($passphrase === '' && $passphraseFile !== '') {
+            if (! is_file($passphraseFile) || ! is_readable($passphraseFile)) {
+                CLI::error("Passphrase file is missing or unreadable: {$passphraseFile}");
+
+                return EXIT_ERROR;
+            }
+            $passphrase = trim((string) file_get_contents($passphraseFile));
+        }
+
+        if ($passphrase === '' && $this->flag($params, 'passphrase-env')) {
+            $envPw = getenv('MICRON_BACKUP_PASSPHRASE');
+            $passphrase = is_string($envPw) ? trim($envPw) : '';
+        }
 
         // A passphrase always encrypts. `--encrypt` without one is a mistake to
         // report, never a reason to quietly write a plaintext archive.
         if ($this->flag($params, 'encrypt') && $passphrase === '') {
-            CLI::error('--encrypt requires --passphrase; refusing to write an unencrypted archive.');
+            CLI::error('--encrypt requires --passphrase, --passphrase-file, or --passphrase-env; refusing to write an unencrypted archive.');
 
             return EXIT_ERROR;
         }
@@ -87,12 +104,20 @@ class BackupCreate extends BaseCommand
 
         $this->register($backup, $path, $description);
 
+        $pruned = 0;
+        if ($retain > 0) {
+            $pruned = $this->pruneOlderBackups($retain);
+        }
+
         CLI::write('Backup created successfully.', 'green');
         CLI::write('  Archive   : ' . $backup['filename']);
         CLI::write('  Path      : ' . $path);
         CLI::write('  Size      : ' . number_format((int) $backup['size']) . ' bytes');
         CLI::write('  SHA256    : ' . $backup['sha256']);
         CLI::write('  Encrypted : ' . ($backup['is_encrypted'] ? 'yes' : 'no'));
+        if ($retain > 0) {
+            CLI::write("  Retention : keep {$retain} (pruned {$pruned})");
+        }
 
         if ($backup['is_encrypted'] && ! empty($backup['credentials_included'])) {
             CLI::write('  Connector credentials and the master key are inside the encrypted envelope; store the passphrase separately.', 'yellow');
@@ -131,6 +156,38 @@ class BackupCreate extends BaseCommand
                 . $e->getMessage() . ').',
                 'yellow'
             );
+        }
+    }
+
+    /**
+     * Prunes oldest local backups beyond `$keep` from `system_backups` and disk.
+     */
+    private function pruneOlderBackups(int $keep): int
+    {
+        try {
+            $db   = \Config\Database::connect();
+            $rows = $db->table('system_backups')
+                ->where('storage_destination', 'local')
+                ->orderBy('created_at', 'DESC')
+                ->get()
+                ->getResultArray();
+
+            $stale  = array_slice($rows, $keep);
+            $pruned = 0;
+            foreach ($stale as $row) {
+                $file = (string) ($row['file_path'] ?? '');
+                if ($file !== '' && is_file($file)) {
+                    @unlink($file);
+                }
+                $db->table('system_backups')->where('id', $row['id'])->delete();
+                $pruned++;
+            }
+
+            return $pruned;
+        } catch (\Throwable $e) {
+            CLI::write('  Warning: retention pruning skipped (' . $e->getMessage() . ').', 'yellow');
+
+            return 0;
         }
     }
 
