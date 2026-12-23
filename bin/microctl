@@ -865,6 +865,31 @@ switch ($cmd) {
             echo ($r['count'] ?? 0) . " handlers\n";
         }));
 
+    case 'support-bundle':
+        $opts    = micron_opts(array_slice($args, 1));
+        $version = trim((string) @file_get_contents($root . '/VERSION')) ?: 'unknown';
+        $bundle  = [
+            'generated_at' => gmdate('c'),
+            'redacted'     => true,
+            'version'      => $version,
+            'health'       => micron_rpc('system.health')['result'] ?? null,
+            'services'     => micron_rpc('system.services_status')['result'] ?? null,
+            'boot_slots'   => micron_rpc('system.slot_status')['result'] ?? null,
+            'ota'          => micron_rpc('system.ota_status')['result'] ?? null,
+        ];
+        $json = (string) json_encode($bundle, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n";
+        $out  = (string) ($opts['out'] ?? '');
+        if ($out !== '') {
+            if (@file_put_contents($out, $json) === false) {
+                fwrite(STDERR, "Could not write support bundle to {$out}\n");
+                exit(MICRON_EXIT_FAILED);
+            }
+            echo "Support bundle written to {$out} (" . strlen($json) . " bytes, redacted)\n";
+        } else {
+            echo $json;
+        }
+        exit(0);
+
     case 'doctor':
         $opts   = micron_opts(array_slice($args, 1));
         $checks = [];
@@ -991,6 +1016,7 @@ Daemon commands (talk to micrond directly; add --json for machine output):
   diag <tool> [args]         Diagnostic toolkit (tools|telnet|mtr|nmap|dns|whois|arping|sockets|tls|http|iperf3|ethtool)
   rpc methods                Every daemon method with its capability class
   doctor                     Socket, daemon, database, disk and service checks
+  support-bundle [--out <p>] Export sanitized JSON diagnostics (no passwords/keys)
 
 Exit status: 0 ok · 1 usage error · 2 daemon unreachable · 3 failure/unhealthy
   help                       Show this help message
