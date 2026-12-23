@@ -47,6 +47,8 @@ sudo
 user-setup
 hyperv-daemons
 overlayroot
+squashfs-tools
+rauc
 watchdog
 
 # Console Shell Completion

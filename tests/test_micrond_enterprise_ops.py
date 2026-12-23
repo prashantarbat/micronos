@@ -76,6 +76,21 @@ class TestMicrondEnterpriseOps(unittest.TestCase):
             self.assertIn("203.0.113.10", content)
             self.assertIn("198.51.100.0/24", content)
 
+    def test_ota_status_and_install_validation(self):
+        st = asyncio.run(self.handler.rpc_system_ota_status({}))
+        self.assertTrue(st["success"])
+        self.assertIn("rauc_installed", st)
+        self.assertIn("overlayroot_active", st)
+
+        bad_ext = asyncio.run(self.handler.rpc_system_ota_install({"bundle": "/tmp/image.tar.gz"}))
+        self.assertFalse(bad_ext["success"])
+
+        bad_trav = asyncio.run(self.handler.rpc_system_ota_install({"bundle": "/tmp/../etc/evil.raucb"}))
+        self.assertFalse(bad_trav["success"])
+
+        bad_dir = asyncio.run(self.handler.rpc_system_ota_install({"bundle": "/root/image.raucb"}))
+        self.assertFalse(bad_dir["success"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -189,6 +189,16 @@ if [ -f "${root}/system/micron-connector-sync.service" ] && [ -f "${root}/system
     install -m 0644 "${root}/system/micron-connector-sync.timer" "${out}/etc/systemd/system/micron-connector-sync.timer"
 fi
 
+# RAUC A/B OTA system config & opt-in read-only overlayroot template.
+if [ -f "${root}/system/rauc-system.conf" ]; then
+    install -d "${out}/etc/rauc"
+    install -m 0644 "${root}/system/rauc-system.conf" "${out}/etc/rauc/system.conf"
+fi
+if [ -f "${root}/system/overlayroot.local.conf" ]; then
+    install -d "${out}/etc/micron/templates"
+    install -m 0644 "${root}/system/overlayroot.local.conf" "${out}/etc/micron/templates/overlayroot.local.conf"
+fi
+
 if [ -f "${root}/system/micron-sdwan-probe" ]; then
     install -m 0755 "${root}/system/micron-sdwan-probe" "${out}/usr/local/bin/micron-sdwan-probe"
 fi

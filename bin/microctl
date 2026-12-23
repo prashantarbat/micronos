@@ -647,6 +647,41 @@ switch ($cmd) {
         }
         exit(micron_spark($root, array_merge(['central', $sub], array_slice($args, 2))) === 0 ? 0 : MICRON_EXIT_FAILED);
 
+    case 'ota':
+        $opts = micron_opts(array_slice($args, 1));
+        $sub  = $opts['_'][0] ?? 'status';
+        if ($sub === 'status') {
+            exit(micron_emit(micron_rpc('system.ota_status'), $opts, static function (array $r): void {
+                printf("RAUC Installed    : %s\nRAUC Config       : %s\nKeyring Present   : %s\nOverlayFS Root    : %s\nActive / Standby  : Slot %s / Slot %s\n",
+                    ! empty($r['rauc_installed']) ? 'yes' : 'no',
+                    ! empty($r['rauc_config_present']) ? 'yes' : 'no',
+                    ! empty($r['keyring_present']) ? 'yes' : 'no',
+                    ! empty($r['overlayroot_active']) ? 'read-only overlay' : 'standard ext4',
+                    $r['active_slot'] ?? '?', $r['standby_slot'] ?? '?');
+            }));
+        }
+        if ($sub === 'install') {
+            $bundle = $opts['_'][1] ?? '';
+            if ($bundle === '') {
+                micron_fail_usage('microctl ota install </var/lib/micron/updates/file.raucb> [--yes] [--json]');
+            }
+            if (empty($opts['yes'])) {
+                if (! stream_isatty(STDIN)) {
+                    fwrite(STDERR, "Refusing to install OTA bundle non-interactively without --yes.\n");
+                    exit(MICRON_EXIT_USAGE);
+                }
+                echo "Verify and install RAUC bundle '{$bundle}' into standby slot? Type 'yes' to continue: ";
+                if (trim((string) fgets(STDIN)) !== 'yes') {
+                    echo "Aborted.\n";
+                    exit(MICRON_EXIT_USAGE);
+                }
+            }
+            exit(micron_emit(micron_rpc('system.ota_install', ['bundle' => $bundle], 600), $opts, static function (array $r): void {
+                echo ($r['message'] ?? 'OTA install finished.') . "\n";
+            }));
+        }
+        micron_fail_usage('microctl ota <status|install <bundle.raucb> [--yes]> [--json]');
+
     case 'slot':
         $opts = micron_opts(array_slice($args, 1));
         $sub  = $opts['_'][0] ?? 'status';
@@ -945,6 +980,8 @@ Daemon commands (talk to micrond directly; add --json for machine output):
                              Check or apply OS package updates via micrond
   slot <status|switch <A|B> [--yes]>
                              Inspect or switch the active A/B root boot slot
+  ota <status|install <bundle.raucb> [--yes]>
+                             Inspect RAUC/OverlayFS state or install a signed .raucb OTA bundle
   central <status|enroll|heartbeat|unenroll>
                              Opt-in Micron Central multi-branch fleet management
   captive watchdog-sync [--dry-run]

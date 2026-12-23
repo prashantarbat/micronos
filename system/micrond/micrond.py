@@ -811,7 +811,7 @@ RPC_TRUSTED_USERS = ("root", "www-data")
 # `configure`. tests/test_micrond_rpc_contract.py fails when a handler that
 # sounds read-only or destructive is left to the default.
 RPC_READ_METHODS = frozenset({
-    "system.ping", "system.info", "system.health", "system.updates_check", "system.slot_status", "hardware.nics", "network.status",
+    "system.ping", "system.info", "system.health", "system.updates_check", "system.slot_status", "system.ota_status", "hardware.nics", "network.status",
     "ospf.status",
     "system.service_logs", "system.services_status", "system.cron_logs",
     "system.rpc_methods", "system.package_list",
@@ -3833,6 +3833,62 @@ class RpcHandler(NetworkMixin, OpsMixin, ToolkitMixin):
             "enabled": enabled,
             "unit": unit,
             "message": (res.stdout or res.stderr or f"{unit} updated").strip()[:200],
+        }
+
+    async def rpc_system_ota_status(self, params: Dict[str, Any]) -> Dict[str, Any]:
+        """Report RAUC A/B OTA subsystem & read-only overlayroot readiness."""
+        rauc_bin = OpsMixin._which("rauc")
+        overlay_active = False
+        try:
+            if os.path.isfile("/proc/mounts"):
+                with open("/proc/mounts", encoding="utf-8") as fh:
+                    for line in fh:
+                        parts = line.split()
+                        if len(parts) >= 3 and parts[1] == "/" and parts[2] == "overlay":
+                            overlay_active = True
+                            break
+        except OSError:
+            pass
+
+        slot_info = await self.rpc_system_slot_status({})
+        return {
+            "success": True,
+            "status": "ok",
+            "rauc_installed": rauc_bin is not None,
+            "rauc_config_present": os.path.isfile("/etc/rauc/system.conf"),
+            "keyring_present": os.path.isfile("/etc/rauc/keyring.pem"),
+            "overlayroot_active": overlay_active,
+            "active_slot": slot_info.get("active_slot", "A"),
+            "standby_slot": slot_info.get("standby_slot", "B"),
+        }
+
+    async def rpc_system_ota_install(self, params: Dict[str, Any]) -> Dict[str, Any]:
+        """Verify and install a signed `.raucb` OTA bundle into the standby A/B slot."""
+        bundle = str(params.get("bundle") or "").strip()
+        if not bundle or ".." in bundle or not bundle.endswith(".raucb"):
+            return {"success": False, "status": "error", "message": "bundle must be a .raucb path without '..'"}
+
+        allowed_prefixes = ("/var/lib/micron/updates/", "/tmp/")
+        if not bundle.startswith(allowed_prefixes):
+            return {"success": False, "status": "error", "message": "bundle must reside under /var/lib/micron/updates/ or /tmp/"}
+
+        if not os.path.isfile(bundle):
+            return {"success": False, "status": "error", "message": f"bundle file not found: {bundle}"}
+
+        rauc_bin = OpsMixin._which("rauc")
+        if not rauc_bin:
+            return {"success": True, "status": "simulated", "bundle": bundle, "message": "rauc binary not installed on this host"}
+
+        info = self._run([rauc_bin, "info", bundle])
+        if info.returncode != 0:
+            return {"success": False, "status": "signature_invalid", "message": (info.stderr or "RAUC bundle verification failed").strip()[:200]}
+
+        inst = self._run([rauc_bin, "install", bundle])
+        return {
+            "success": inst.returncode == 0,
+            "status": "installed" if inst.returncode == 0 else "error",
+            "bundle": bundle,
+            "message": (inst.stdout or inst.stderr or "RAUC OTA install completed").strip()[:240],
         }
 
     # ------------------ Network Interface Methods ------------------
