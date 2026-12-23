@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "id": "spamhaus-drop",
+  "name": "Spamhaus DROP",
+  "vendor": "Spamhaus",
+  "version": "1.0.0",
+  "description": "Spamhaus Don't Route Or Peer (DROP) hijacked/cybercrime netblock list. Feeds firewall address groups to drop traffic to/from known malicious prefixes.",
+  "category": "Threat Intelligence",
+  "includes": [],
+  "sources": [
+    {
+      "id": "drop-v4",
+      "target": "addressgroup",
+      "url": "https://www.spamhaus.org/drop/drop.txt",
+      "format": "plain-ip-list",
+      "group_name": "threat_spamhaus_drop"
+    }
+  ],
+  "permissions": ["connectors.manage", "connectors.sync"]
+}

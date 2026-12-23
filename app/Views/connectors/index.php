@@ -110,17 +110,18 @@
           <tr><td colspan="6" style="color:var(--text-muted);">No connector manifests discovered.</td></tr>
         <?php else: ?>
           <?php foreach ($manifests as $m): ?>
+            <?php $raw = $m->toArray(); ?>
             <tr>
-              <td style="font-family:var(--font-mono); font-weight:600; color:var(--color-cyan);"><?= esc($m->id ?? '') ?></td>
-              <td style="font-weight:600;"><?= esc($m->name ?? '') ?></td>
-              <td><span class="badge badge-muted">v<?= esc($m->version ?? '1.0.0') ?></span></td>
-              <td><span class="badge badge-info"><?= esc($m->kind ?? 'service') ?></span></td>
-              <td style="color:var(--text-secondary);"><?= esc($m->description ?? '') ?></td>
+              <td style="font-family:var(--font-mono); font-weight:600; color:var(--color-cyan);"><?= esc($m->id()) ?></td>
+              <td style="font-weight:600;"><?= esc($m->name()) ?></td>
+              <td><span class="badge badge-muted">v<?= esc($m->version()) ?></span></td>
+              <td><span class="badge badge-info"><?= esc((string) ($raw['category'] ?? 'Connector')) ?></span></td>
+              <td style="color:var(--text-secondary);"><?= esc((string) ($raw['description'] ?? '')) ?></td>
               <td style="text-align:right;">
                 <form method="post" action="<?= base_url('connectors/create') ?>" style="display:inline;">
                   <?= csrf_field() ?>
-                  <input type="hidden" name="manifest_id" value="<?= esc($m->id ?? '') ?>">
-                  <input type="hidden" name="name" value="<?= esc($m->name ?? '') ?>">
+                  <input type="hidden" name="manifest_id" value="<?= esc($m->id()) ?>">
+                  <input type="hidden" name="name" value="<?= esc($m->name()) ?>">
                   <button type="submit" class="btn btn-primary btn-sm">Add Instance</button>
                 </form>
               </td>

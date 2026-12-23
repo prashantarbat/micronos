@@ -32,5 +32,8 @@ final class ConnectorsControllerTest extends CIUnitTestCase
         $result->assertOK();
         $result->assertSee('Connector Platform');
         $result->assertSee('Available Connector Manifests');
+        $result->assertSee('mdns-reflection');
+        $result->assertSee('abusech-feodo');
+        $result->assertSee('spamhaus-drop');
     }
 }

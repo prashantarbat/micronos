@@ -59,7 +59,7 @@ class Connectors extends BaseController
         $db->table('connector_instances')->insert([
             'id'           => 'conn_' . bin2hex(random_bytes(6)),
             'connector_id' => $manifestId,
-            'name'         => $name !== '' ? $name : ($manifest->name ?? $manifestId),
+            'name'         => $name !== '' ? $name : $manifest->name(),
             'enabled'      => 1,
             'config_json'  => '{}',
             'last_status'  => 'never',

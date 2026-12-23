@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "id": "abusech-feodo",
+  "name": "abuse.ch Feodo Tracker",
+  "vendor": "abuse.ch",
+  "version": "1.0.0",
+  "description": "Botnet C2 IP blocklist from abuse.ch Feodo Tracker (Emotet, Dridex, TrickBot, QakBot). Feeds firewall address groups for automated egress/ingress blocking.",
+  "category": "Threat Intelligence",
+  "includes": [],
+  "sources": [
+    {
+      "id": "feodo-ip-blocklist",
+      "target": "addressgroup",
+      "url": "https://feodotracker.abuse.ch/downloads/ipblocklist.txt",
+      "format": "plain-ip-list",
+      "group_name": "threat_abusech_feodo"
+    }
+  ],
+  "permissions": ["connectors.manage", "connectors.sync"]
+}
