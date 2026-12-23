@@ -48,11 +48,12 @@ final class ConnectorRunner
         }
 
         $guard = $guard ?? new ConnectorEgressGuard();
+        $ipc   = \Config\Services::ipc();
 
         $this->targets = [
-            'service'      => new ServiceTarget(\Config\Services::ipc()),
+            'service'      => new ServiceTarget($ipc),
             'dnsbl'        => new FetchTarget('dnsbl', $guard, $stageDir),
-            'addressgroup' => new FetchTarget('addressgroup', $guard, $stageDir),
+            'addressgroup' => new FetchTarget('addressgroup', $guard, $stageDir, null, $ipc->isMock() ? null : $ipc),
             'pki'          => new FetchTarget('pki', $guard, $stageDir),
         ];
     }

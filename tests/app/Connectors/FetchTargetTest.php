@@ -131,4 +131,36 @@ final class FetchTargetTest extends CIUnitTestCase
         $this->assertStringContainsString('10.0.0.0/24', $set);
         $this->assertStringContainsString('1.2.3.4/32', $set);
     }
+
+    public function testAddressGroupTargetDispatchesAddressgroupSyncRpcWhenIpcProvided(): void
+    {
+        $ipc = new \Tests\Support\Libraries\FakeIpcClient([
+            'addressgroup.sync' => [
+                'result' => ['success' => true, 'status' => 'applied', 'count' => 2],
+                'error'  => null,
+            ],
+        ]);
+        $manifest = Manifest::fromArray([
+            'schema'  => 1,
+            'id'      => 'abusech-feodo',
+            'name'    => 'Feodo',
+            'version' => '1.0.0',
+            'sources' => [[
+                'id'         => 'feodo',
+                'target'     => 'addressgroup',
+                'url'        => 'https://feodotracker.abuse.ch/downloads/ipblocklist.txt',
+                'format'     => 'plain-ip-list',
+                'group_name' => 'threat_abusech_feodo',
+            ]],
+        ]);
+
+        $target = new FetchTarget('addressgroup', $this->guard(['93.184.216.34'], "198.51.100.10\n198.51.100.11\n"), $this->dir, null, $ipc);
+        $result = $target->apply($manifest, $manifest->sources()[0]);
+
+        $this->assertTrue($result['success']);
+        $this->assertSame('applied', $result['status']);
+        $this->assertSame('addressgroup.sync', $ipc->calls[0]['method']);
+        $this->assertSame('threat_abusech_feodo', $ipc->calls[0]['params']['group_name']);
+        $this->assertCount(2, $ipc->calls[0]['params']['entries']);
+    }
 }

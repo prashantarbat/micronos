@@ -5,6 +5,7 @@ namespace App\Connectors\Targets;
 use App\Connectors\FeedParser;
 use App\Connectors\Manifest;
 use App\Libraries\ConnectorEgressGuard;
+use App\Libraries\IpcClient;
 
 /**
  * Target adapter for network fetch sources (`dnsbl`, `addressgroup`, `pki`).
@@ -28,17 +29,20 @@ final class FetchTarget implements TargetInterface
     private ConnectorEgressGuard $guard;
     private string $stageDir;
     private FeedParser $parser;
+    private ?IpcClient $ipc;
 
     public function __construct(
         string $target,
         ConnectorEgressGuard $guard,
         ?string $stageDir = null,
         ?FeedParser $parser = null,
+        ?IpcClient $ipc = null,
     ) {
         $this->target   = $target;
         $this->guard    = $guard;
         $this->stageDir = rtrim($stageDir ?? (defined('WRITEPATH') ? WRITEPATH . 'connectors/stage' : sys_get_temp_dir() . '/micron-connectors'), '/\\');
         $this->parser   = $parser ?? new FeedParser();
+        $this->ipc      = $ipc;
     }
 
     public function target(): string
@@ -96,13 +100,38 @@ final class FetchTarget implements TargetInterface
             return $this->result($source, $base, false, 'failed', 'cannot write the typed set');
         }
 
-        return array_merge($this->result($source, $ref, true, 'staged', sprintf(
+        $status  = 'staged';
+        $message = sprintf(
             'staged %d %s entries (%d dropped) from %d bytes',
             $accepted,
             $parsed['type'],
             (int) $parsed['counts']['dropped'],
             (int) $fetch['bytes_in'],
-        )), [
+        );
+
+        if ($this->ipc !== null && $this->target === 'addressgroup') {
+            $groupName = (string) ($source['group_name'] ?? $base);
+            $rpc       = $this->ipc->call('addressgroup.sync', [
+                'group_name' => $groupName,
+                'entries'    => (array) ($parsed['entries'] ?? []),
+            ]);
+            $res = $rpc['result'] ?? null;
+            if (! is_array($res) || ($res['success'] ?? false) !== true) {
+                $err = is_array($res) ? (string) ($res['message'] ?? 'addressgroup.sync rejected') : (string) ($rpc['error'] ?? 'daemon unavailable');
+
+                return $this->result($source, $ref, false, 'failed', 'staged set but nftables sync failed: ' . $err);
+            }
+            $status  = 'applied';
+            $message = sprintf(
+                'applied %d %s entries to address group %s (%d dropped)',
+                $accepted,
+                $parsed['type'],
+                $groupName,
+                (int) $parsed['counts']['dropped'],
+            );
+        }
+
+        return array_merge($this->result($source, $ref, true, $status, $message), [
             'type'    => (string) $parsed['type'],
             'entries' => $accepted,
             'dropped' => (int) $parsed['counts']['dropped'],
