@@ -613,8 +613,17 @@ if (!function_exists('stickyColor')) {
         <div class="form-group" style="margin-bottom:0;">
           <label class="form-label" for="central_url">Micron Central Controller URL (HTTPS)</label>
           <input type="url" id="central_url" name="central_url" class="form-control" style="font-family:var(--font-mono); font-size:0.82rem;" value="<?= esc($centralUrl) ?>" placeholder="https://central.example.com">
-          <div style="margin-top:8px; font-size:0.74rem; color:var(--text-muted);">
-            CLI enrollment: <code>microctl central enroll https://central.example.com &lt;token&gt;</code> &middot; Status: <strong><?= esc((string) ($settings['central_last_status'] ?? 'not_enrolled')) ?></strong>
+          <div style="margin-top:8px; font-size:0.74rem; color:var(--text-muted); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+            <span>CLI enrollment: <code>microctl central enroll https://os.microninfo.com &lt;token&gt;</code> &middot; Status: <strong><?= esc((string) ($settings['central_last_status'] ?? 'not_enrolled')) ?></strong></span>
+            <?php
+              $regQuery = http_build_query([
+                  'id'   => (string) ($settings['micron_id'] ?? ''),
+                  'host' => (string) ($settings['hostname'] ?? ''),
+              ]);
+            ?>
+            <a href="https://os.microninfo.com/account/devices?<?= esc($regQuery) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">
+              Register Appliance on os.microninfo.com &rarr;
+            </a>
           </div>
         </div>
       </div>
