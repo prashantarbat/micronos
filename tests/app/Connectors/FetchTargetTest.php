@@ -163,4 +163,36 @@ final class FetchTargetTest extends CIUnitTestCase
         $this->assertSame('threat_abusech_feodo', $ipc->calls[0]['params']['group_name']);
         $this->assertCount(2, $ipc->calls[0]['params']['entries']);
     }
+
+    public function testDnsblTargetDispatchesDnsblApplyRpcWhenIpcProvided(): void
+    {
+        $ipc = new \Tests\Support\Libraries\FakeIpcClient([
+            'dnsbl.apply' => [
+                'result' => ['success' => true, 'status' => 'applied'],
+                'error'  => null,
+            ],
+        ]);
+        $manifest = Manifest::fromArray([
+            'schema'  => 1,
+            'id'      => 'oisd-small-dnsbl',
+            'name'    => 'OISD Small DNSBL',
+            'version' => '1.0.0',
+            'sources' => [[
+                'id'        => 'oisd-small',
+                'target'    => 'dnsbl',
+                'url'       => 'https://small.oisd.nl/domainswild2',
+                'format'    => 'plain-domain-list',
+                'feed_name' => 'oisd_small',
+            ]],
+        ]);
+
+        $target = new FetchTarget('dnsbl', $this->guard(['93.184.216.34'], "ads.example.com\ntracker.example.org\n"), $this->dir, null, $ipc);
+        $result = $target->apply($manifest, $manifest->sources()[0]);
+
+        $this->assertTrue($result['success']);
+        $this->assertSame('applied', $result['status']);
+        $this->assertSame('dnsbl.apply', $ipc->calls[0]['method']);
+        $this->assertSame('oisd_small', $ipc->calls[0]['params']['feed_name']);
+        $this->assertCount(2, $ipc->calls[0]['params']['domains']);
+    }
 }

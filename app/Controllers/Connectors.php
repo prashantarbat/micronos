@@ -100,29 +100,62 @@ class Connectors extends BaseController
             return redirect()->to(base_url('connectors'))->with('error', 'Connector instance not found.');
         }
 
-        $t0  = microtime(true);
-        $now = date('Y-m-d H:i:s');
+        $t0      = microtime(true);
+        $now     = date('Y-m-d H:i:s');
+        $status  = 'ok';
+        $items   = 0;
+        $message = 'Manual sync completed';
+        $errMsg  = null;
+
+        $connectorId = (string) ($row['connector_id'] ?? '');
+        $ipc         = \Config\Services::ipc();
+
+        if (! $ipc->isMock() && $connectorId !== '') {
+            try {
+                $run     = (new \App\Connectors\ConnectorRunner())->run($connectorId);
+                $status  = ($run['success'] ?? false) ? 'ok' : 'failed';
+                $msgs    = [];
+                foreach ((array) ($run['sources'] ?? []) as $src) {
+                    $items += (int) ($src['entries'] ?? 0);
+                    if (! empty($src['message'])) {
+                        $msgs[] = (string) $src['message'];
+                    }
+                }
+                $message = $msgs !== [] ? implode('; ', $msgs) : $message;
+                if ($status !== 'ok') {
+                    $errMsg = $message;
+                }
+            } catch (\Throwable $e) {
+                $status  = 'failed';
+                $errMsg  = $e->getMessage();
+                $message = $e->getMessage();
+            }
+        } else {
+            $message = 'Simulated sync completed (dev mock)';
+        }
+
         $dur = (int) round((microtime(true) - $t0) * 1000);
 
         $db->table('connector_instances')->where('id', $id)->update([
             'last_sync_at' => $now,
-            'last_status'  => 'ok',
-            'last_error'   => null,
+            'last_status'  => $status,
+            'last_error'   => $errMsg,
             'updated_at'   => $now,
         ]);
 
         if ($db->tableExists('connector_sync_log')) {
             $db->table('connector_sync_log')->insert([
                 'instance_id'  => $id,
-                'status'       => 'ok',
-                'items_synced' => 0,
+                'status'       => $status,
+                'items_synced' => $items,
                 'duration_ms'  => $dur,
-                'message'      => 'Manual sync triggered from Web UI',
+                'message'      => $message,
                 'created_at'   => $now,
             ]);
         }
 
-        return redirect()->to(base_url('connectors'))->with('success', 'Connector sync completed.');
+        return redirect()->to(base_url('connectors'))
+            ->with($status === 'ok' ? 'success' : 'error', 'Connector sync: ' . $message);
     }
 
     public function delete(string $id): RedirectResponse

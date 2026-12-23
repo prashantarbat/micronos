@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "id": "oisd-small-dnsbl",
+  "name": "OISD Small DNSBL",
+  "vendor": "OISD",
+  "version": "1.0.0",
+  "description": "Curated domain blocklist for ads, trackers, phishing, and malware C2 domains. Compiles into Unbound DNSBL via dnsbl.apply.",
+  "category": "DNS Security",
+  "includes": ["unbound"],
+  "sources": [
+    {
+      "id": "oisd-small",
+      "target": "dnsbl",
+      "url": "https://small.oisd.nl/domainswild2",
+      "format": "plain-domain-list",
+      "feed_name": "oisd_small",
+      "category": "malware-ads"
+    }
+  ],
+  "permissions": ["connectors.manage", "connectors.sync"]
+}

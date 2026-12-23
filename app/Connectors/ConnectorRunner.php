@@ -52,7 +52,7 @@ final class ConnectorRunner
 
         $this->targets = [
             'service'      => new ServiceTarget($ipc),
-            'dnsbl'        => new FetchTarget('dnsbl', $guard, $stageDir),
+            'dnsbl'        => new FetchTarget('dnsbl', $guard, $stageDir, null, $ipc->isMock() ? null : $ipc),
             'addressgroup' => new FetchTarget('addressgroup', $guard, $stageDir, null, $ipc->isMock() ? null : $ipc),
             'pki'          => new FetchTarget('pki', $guard, $stageDir),
         ];

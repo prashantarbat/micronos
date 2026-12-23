@@ -129,6 +129,26 @@ final class FetchTarget implements TargetInterface
                 $groupName,
                 (int) $parsed['counts']['dropped'],
             );
+        } elseif ($this->ipc !== null && $this->target === 'dnsbl') {
+            $feedName = (string) ($source['feed_name'] ?? $base);
+            $rpc      = $this->ipc->call('dnsbl.apply', [
+                'feed_name' => $feedName,
+                'domains'   => (array) ($parsed['entries'] ?? []),
+            ]);
+            $res = $rpc['result'] ?? null;
+            if (! is_array($res) || (($res['success'] ?? false) !== true && ($res['status'] ?? '') !== 'applied')) {
+                $err = is_array($res) ? (string) ($res['message'] ?? 'dnsbl.apply rejected') : (string) ($rpc['error'] ?? 'daemon unavailable');
+
+                return $this->result($source, $ref, false, 'failed', 'staged set but dnsbl.apply failed: ' . $err);
+            }
+            $status  = 'applied';
+            $message = sprintf(
+                'applied %d %s entries to DNSBL feed %s (%d dropped)',
+                $accepted,
+                $parsed['type'],
+                $feedName,
+                (int) $parsed['counts']['dropped'],
+            );
         }
 
         return array_merge($this->result($source, $ref, true, $status, $message), [
