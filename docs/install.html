@@ -1,0 +1,322 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Installing Micron OS — Official Installation Guide</title>
+<style>
+:root{
+  --bg:#070c18;--surface:#0f172a;--surface-2:#162036;--surface-3:#1e293b;
+  --border:rgba(148,163,184,.18);--text:#f1f5f9;--text-2:#cbd5e1;--muted:#94a3b8;
+  --cyan:#06b6d4;--emerald:#10b981;--amber:#f59e0b;--purple:#a855f7;
+  --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Ubuntu,"DejaVu Sans",sans-serif;
+  --mono:ui-monospace,"SFMono-Regular",Menlo,Consolas,"DejaVu Sans Mono",monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:radial-gradient(circle at 12% 8%,rgba(6,182,212,.12),transparent 38%),radial-gradient(circle at 90% 80%,rgba(168,85,247,.1),transparent 42%),var(--bg);color:var(--text);font-family:var(--font);font-size:15px;line-height:1.68}
+a{color:var(--cyan);text-decoration:none}
+a:hover{text-decoration:underline}
+
+.layout{max-width:1320px;margin:0 auto;display:grid;grid-template-columns:270px 1fr;gap:32px;padding:28px 24px 64px}
+.toc{position:sticky;top:24px;align-self:start;background:rgba(15,23,42,.88);border:1px solid var(--border);border-radius:16px;padding:20px 18px}
+.brand{display:flex;align-items:center;gap:11px;margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid var(--border)}
+.brand-mark{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,var(--cyan),var(--purple));display:flex;align-items:center;justify-content:center;font-weight:900;font-size:17px;color:#fff}
+.brand-name{font-weight:800;font-size:1.05rem;line-height:1.15}
+.brand-sub{font-size:.72rem;color:var(--cyan);font-family:var(--mono)}
+.toc h3{margin:0 0 10px;font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.toc ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.toc li a{display:block;padding:6px 10px;border-radius:8px;font-size:.84rem;color:var(--text-2);transition:background .15s,color .15s}
+.toc li a:hover{background:rgba(6,182,212,.12);color:#fff;text-decoration:none}
+.toc li.sub a{padding-left:22px;font-size:.78rem;color:var(--muted)}
+.toc-foot{margin-top:16px;padding-top:12px;border-top:1px solid var(--border);font-size:.73rem;color:var(--muted)}
+
+.doc{min-width:0}
+.hero{background:linear-gradient(135deg,rgba(15,23,42,.95),rgba(22,32,54,.92));border:1px solid rgba(6,182,212,.35);border-radius:18px;padding:30px 32px;margin-bottom:26px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:.72rem;font-weight:700;font-family:var(--mono);background:rgba(6,182,212,.16);color:var(--cyan);border:1px solid rgba(6,182,212,.35)}
+.hero h1{margin:10px 0 8px;font-size:2.1rem;font-weight:800;letter-spacing:-.02em}
+.hero p{margin:0;color:var(--text-2);max-width:740px}
+
+section.card{background:rgba(15,23,42,.82);border:1px solid var(--border);border-radius:16px;padding:24px 28px;margin-bottom:22px}
+h2{margin:0 0 14px;font-size:1.35rem;font-weight:800;letter-spacing:-.01em;padding-bottom:10px;border-bottom:1px solid var(--border);color:#fff}
+h3{margin:24px 0 12px;font-size:1.08rem;font-weight:700;color:var(--cyan)}
+p{margin:0 0 12px;color:var(--text-2)}
+ol,ul{margin:0 0 14px;padding-left:22px;color:var(--text-2)}
+li{margin-bottom:8px}
+li strong{color:var(--text)}
+code{font-family:var(--mono);font-size:.84em;background:rgba(148,163,184,.14);color:#e0f2fe;padding:2px 6px;border-radius:5px}
+
+table{width:100%;border-collapse:collapse;margin:12px 0 16px;font-size:.88rem}
+th,td{padding:10px 14px;border-bottom:1px solid var(--border);text-align:left}
+th{background:var(--surface-3);color:var(--cyan);font-size:.75rem;text-transform:uppercase;letter-spacing:.05em}
+tr:hover td{background:rgba(255,255,255,.02)}
+
+.code-wrap{position:relative;margin:12px 0 16px}
+pre{margin:0;background:#050811;border:1px solid var(--border);border-radius:11px;padding:14px 16px;overflow-x:auto;font-family:var(--mono);font-size:.82rem;line-height:1.55;color:#bae6fd}
+pre code{background:none;padding:0;color:inherit;font-size:inherit}
+.copy-btn{position:absolute;top:8px;right:8px;background:var(--surface-3);color:var(--text-2);border:1px solid var(--border);border-radius:7px;padding:4px 10px;font-size:.72rem;font-weight:700;cursor:pointer}
+.copy-btn:hover{background:var(--cyan);color:#04121d;border-color:var(--cyan)}
+
+figure{margin:14px 0 22px;background:#080e1c;border:1px solid var(--border);border-radius:12px;padding:10px;text-align:center}
+figure img{max-width:100%;height:auto;border-radius:8px;cursor:zoom-in;display:block;margin:0 auto;box-shadow:0 8px 28px rgba(0,0,0,.45)}
+figcaption{margin-top:8px;font-size:.78rem;color:var(--muted)}
+
+.note{background:rgba(6,182,212,.09);border:1px solid rgba(6,182,212,.3);border-radius:11px;padding:12px 16px;margin:14px 0;font-size:.88rem;color:var(--text-2)}
+.warn{background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.35);border-radius:11px;padding:12px 16px;margin:14px 0;font-size:.88rem;color:#fde68a}
+
+.lightbox{display:none;position:fixed;inset:0;z-index:9999;background:rgba(3,7,18,.92);align-items:center;justify-content:center;padding:24px;cursor:zoom-out}
+.lightbox.open{display:flex}
+.lightbox img{max-width:96vw;max-height:92vh;border-radius:10px;border:1px solid rgba(6,182,212,.45);box-shadow:0 20px 60px rgba(0,0,0,.85)}
+
+@media (max-width: 960px){
+  .layout{grid-template-columns:1fr;padding:16px}
+  .toc{position:static}
+}
+@media print{
+  body{background:#fff;color:#111}
+  .toc,.copy-btn,.lightbox{display:none!important}
+  .layout{display:block;max-width:none;padding:0}
+  section.card,.hero{background:#fff;border-color:#cbd5e1;color:#111;page-break-inside:avoid}
+  h1,h2,h3,p,li,td,th{color:#111}
+  pre{background:#f8fafc;color:#0f172a;border-color:#cbd5e1}
+}
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="toc">
+    <div class="brand">
+      <div class="brand-mark">M</div>
+      <div>
+        <div class="brand-name">Micron OS</div>
+        <div class="brand-sub">Installation Guide</div>
+      </div>
+    </div>
+    <h3>On This Page</h3>
+    <ul>
+      <li><a href="#requirements">1. Requirements</a></li>
+      <li><a href="#download">2. Download &amp; Verify</a></li>
+      <li><a href="#media">3. Write Installer Media</a></li>
+      <li><a href="#installer">4. Run the Installer</a></li>
+      <li class="sub"><a href="#gui-wizard">Graphical GUI Wizard (8 Steps)</a></li>
+      <li class="sub"><a href="#kickstart">Automated Kickstart</a></li>
+      <li><a href="#first-boot">5. First Boot</a></li>
+      <li><a href="#first-login">6. First Login</a></li>
+      <li><a href="#next-steps">7. Next Steps</a></li>
+    </ul>
+    <div class="toc-foot">
+      Click any screenshot to zoom.<br>
+      <a href="https://os.microninfo.com/" target="_blank" rel="noopener">os.microninfo.com</a> · Apache 2.0
+    </div>
+  </aside>
+
+  <main class="doc">
+    <header class="hero">
+      <span class="pill">OFFICIAL DOCUMENTATION · MICRON OS 1.0</span>
+      <h1>Installing Micron OS</h1>
+      <p>This guide takes you from a downloaded hybrid ISO to a running enterprise firewall and routing appliance. Building the ISO yourself is covered in <a href="ISO_CREATION_AND_INSTALLER_GUIDE.md">ISO_CREATION_AND_INSTALLER_GUIDE.md</a>.</p>
+    </header>
+
+    <section class="card" id="requirements">
+      <h2>1. Requirements</h2>
+      <table>
+        <thead>
+          <tr><th>Item</th><th>Minimum</th><th>Recommended</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>CPU</strong></td><td>64-bit x86 (amd64), 2 cores</td><td>4 cores with AES-NI</td></tr>
+          <tr><td><strong>Memory</strong></td><td>2 GB</td><td>4 GB or more (8 GB with IDS or SSL inspection)</td></tr>
+          <tr><td><strong>Disk</strong></td><td>32 GB (A/B layout uses ~25 GB before data)</td><td>64 GB SSD or NVMe</td></tr>
+          <tr><td><strong>Network</strong></td><td>2 NICs (WAN and LAN)</td><td>Intel or Realtek NICs supported by Debian 13</td></tr>
+          <tr><td><strong>Firmware</strong></td><td>Legacy BIOS or UEFI</td><td>UEFI</td></tr>
+        </tbody>
+      </table>
+      <p>Virtual machines work on <strong>Proxmox VE</strong>, <strong>VMware ESXi</strong>, <strong>Hyper-V</strong> (Generation 2, Secure Boot off), and <strong>KVM/QEMU</strong>. Give the VM at least two network adapters.</p>
+    </section>
+
+    <section class="card" id="download">
+      <h2>2. Download and Verify</h2>
+      <p>Download <code>micronos-&lt;version&gt;-amd64.hybrid.iso</code> and <code>SHA256SUMS</code> from <a href="https://os.microninfo.com/download" target="_blank" rel="noopener">os.microninfo.com/download</a> or GitHub Releases, then verify integrity:</p>
+      <div class="code-wrap">
+        <button type="button" class="copy-btn" onclick="copyCode(this)">Copy</button>
+        <pre><code>sha256sum -c SHA256SUMS --ignore-missing</code></pre>
+      </div>
+      <p>On Windows PowerShell:</p>
+      <div class="code-wrap">
+        <button type="button" class="copy-btn" onclick="copyCode(this)">Copy</button>
+        <pre><code>Get-FileHash .\micronos-&lt;version&gt;-amd64.hybrid.iso -Algorithm SHA256</code></pre>
+      </div>
+    </section>
+
+    <section class="card" id="media">
+      <h2>3. Write the Installer Media</h2>
+      <p>The ISO is a hybrid image. Write it byte-for-byte to a USB drive of 4 GB or more with <strong>Rufus (DD mode)</strong>, <strong>balenaEtcher</strong>, or:</p>
+      <div class="code-wrap">
+        <button type="button" class="copy-btn" onclick="copyCode(this)">Copy</button>
+        <pre><code>sudo dd if=micronos-&lt;version&gt;-amd64.hybrid.iso of=/dev/sdX bs=4M status=progress oflag=sync</code></pre>
+      </div>
+      <p>For a virtual machine, attach the ISO directly as a virtual DVD.</p>
+    </section>
+
+    <section class="card" id="installer">
+      <h2>4. Run the Installer</h2>
+      <p>Boot from the USB drive or virtual DVD. Both <strong>UEFI (GRUB)</strong> and <strong>Legacy BIOS (GRUB / ISOLINUX / SYSLINUX)</strong> present the same 8-entry Micron OS Boot Menu:</p>
+      <ol>
+        <li><strong>Install Micron OS (Graphical GUI Installer) [Default]</strong> — launches the full-screen 8-step Graphical Installer (<code>micron.installer=1 micron.gui=1</code>). Falls back automatically to the CLI installer if no display/GPU is present.</li>
+        <li><strong>Install Micron OS (CLI / Command-Line Text Installer)</strong> — launches the interactive text/console installer (<code>micron.installer=1 micron.text=1</code>).</li>
+        <li><strong>Install Micron OS (Graphical GUI — Safe Graphics / nomodeset)</strong> — uses <code>nomodeset</code> for older GPUs, IPMI, or KVM consoles.</li>
+        <li><strong>Install Micron OS (Automated Unattended / Kickstart)</strong> — runs hands-free from a Kickstart answer file (<code>micron.installer=1 micron.autoinstall=1</code>).</li>
+        <li><strong>Install Micron OS (Serial Console ttyS0 115200 — CLI)</strong> — directs the CLI installer to <code>ttyS0</code> at 115200 8N1 for headless rackmount appliances.</li>
+        <li><strong>Recovery: Emergency A/B Boot Slot Switcher (Slot A / B)</strong> — switches the active boot slot if an upgrade fails (<code>micron.slot_rescue=1</code>).</li>
+        <li><strong>Recovery: Live Appliance Console &amp; Diagnostics</strong> — boots the live console menu without touching disks.</li>
+        <li><strong>Recovery: Root Emergency Maintenance Shell (Bash)</strong> — drops directly to a root maintenance shell (<code>micron.shell=1</code>).</li>
+      </ol>
+      <figure>
+        <img src="images/install/00-boot-menu-hyperv.png" alt="Micron OS 8-Entry UEFI/BIOS Boot Menu" onclick="openLightbox(this)">
+        <figcaption>Micron OS 8-Entry UEFI/BIOS Boot Menu (captured live on Hyper-V)</figcaption>
+      </figure>
+
+      <h3 id="gui-wizard">Graphical GUI Installer (8 Steps)</h3>
+      <p>You can switch to the CLI installer at any time using the <strong>Switch to CLI Installer</strong> button in the top bar.</p>
+      <ol>
+        <li>
+          <strong>Welcome &amp; Hardware Pre-Flight</strong> — displays detected CPU, RAM, UEFI/BIOS firmware, physical NICs, and writable storage drives with pass/warn readiness checks.
+          <figure><img src="images/install/01-welcome-hardware.png" alt="Step 1 — Welcome &amp; Hardware Pre-Flight" onclick="openLightbox(this)"><figcaption>Step 1 — Welcome &amp; Hardware Pre-Flight</figcaption></figure>
+        </li>
+        <li>
+          <strong>Licence Agreement (<code>EULA.txt</code>)</strong> — review and accept the Micron OS Licence Agreement before any disk is touched.
+          <figure><img src="images/install/02-eula-licence.png" alt="Step 2 — Licence Agreement" onclick="openLightbox(this)"><figcaption>Step 2 — Licence Agreement</figcaption></figure>
+        </li>
+        <li>
+          <strong>System &amp; Region</strong> — set the appliance hostname, keyboard layout, and timezone (default <code>Asia/Kolkata</code>, plus UTC and global regions).
+          <figure><img src="images/install/03-system-region.png" alt="Step 3 — System Identity &amp; Region" onclick="openLightbox(this)"><figcaption>Step 3 — System Identity &amp; Region</figcaption></figure>
+        </li>
+        <li>
+          <strong>Network Interfaces (Optional)</strong> — assign <strong>WAN</strong>, <strong>LAN</strong>, and additional <strong>OPT / DMZ / MGMT</strong> interfaces up to the number of detected physical NICs, each with <strong>DHCP</strong> or <strong>Static IPv4 + CIDR prefix (<code>/8</code>–<code>/32</code>)</strong>, optional gateway, and <strong>Blink LED</strong> physical port identification. Leave devices unassigned to configure from the console after first boot (section 5).
+          <figure><img src="images/install/04-network-interfaces.png" alt="Step 4 — Network Interfaces with CIDR &amp; Blink LED" onclick="openLightbox(this)"><figcaption>Step 4 — Network Interfaces with CIDR &amp; Blink LED</figcaption></figure>
+        </li>
+        <li>
+          <strong>Storage &amp; A/B Dual-Slot Layout</strong> — select the target disk (with SMART health &amp; existing-data warnings), choose the Root Slot A/B size (<code>8G</code>–<code>20G</code>, recommended <code>10G</code>), and inspect the live <strong>6-partition hybrid GPT</strong> bar: 512 MB EFI, 2 MB BIOS boot, 4 GB swap, Slot A, Standby Slot B, and remainder for <code>/var/lib/micron</code>. <strong>Everything on the target disk is erased.</strong>
+          <figure><img src="images/install/05-storage-ab-slots.png" alt="Step 5 — Storage &amp; A/B Dual-Slot Layout" onclick="openLightbox(this)"><figcaption>Step 5 — Storage &amp; A/B Dual-Slot Layout</figcaption></figure>
+        </li>
+        <li>
+          <strong>Ministrator Credentials</strong> — set the unified password (minimum 8 characters; <code>M1Cr0N</code> is refused) for the Web UI (<code>Ministrator</code>), console/SSH (<code>ministrator</code>), and <code>root</code>, or use the built-in <strong>Generate Strong Password</strong> button.
+          <figure><img src="images/install/06-ministrator-credentials.png" alt="Step 6 — Ministrator Credentials" onclick="openLightbox(this)"><figcaption>Step 6 — Ministrator Credentials</figcaption></figure>
+        </li>
+        <li>
+          <strong>Review &amp; Confirm</strong> — inspect every setting with <strong>Edit</strong> buttons to jump directly back to any step, optionally click <strong>Download Kickstart (.cfg)</strong> for fleet deployments, then confirm erasure before writing to disk.
+          <figure><img src="images/install/07-review-confirm.png" alt="Step 7 — Review &amp; Confirm" onclick="openLightbox(this)"><figcaption>Step 7 — Review &amp; Confirm</figcaption></figure>
+        </li>
+        <li>
+          <strong>Install Appliance</strong> — real-time progress bar, transfer throughput, 6-milestone checklist, downloadable live log, and a <strong>Ready for First Boot</strong> card with <strong>Reboot Appliance Now</strong> / <strong>Power Off</strong> buttons.
+          <figure><img src="images/install/08-installing-progress.png" alt="Step 8 — Live Installation Progress" onclick="openLightbox(this)"><figcaption>Step 8 — Live Installation Progress</figcaption></figure>
+          <figure><img src="images/install/09-install-complete.png" alt="Step 8 — Installation Complete &amp; Ready for First Boot" onclick="openLightbox(this)"><figcaption>Step 8 — Installation Complete &amp; Ready for First Boot</figcaption></figure>
+        </li>
+      </ol>
+      <div class="warn"><strong>Reboot reminder:</strong> Leave the installation USB drive connected while rebooting and remove it as soon as the screen turns off before POST.</div>
+
+      <h3 id="kickstart">Automated Unattended Installation (Kickstart)</h3>
+      <p>For branch rollouts and repeatable lab/VM builds, use a Kickstart answer file (template: <a href="../installer/micron-kickstart.cfg.example">installer/micron-kickstart.cfg.example</a>):</p>
+      <div class="code-wrap">
+        <button type="button" class="copy-btn" onclick="copyCode(this)">Copy</button>
+        <pre><code>ACCEPT_EULA="yes"              # Required — any other value aborts before touching disk
+HOSTNAME="micron-branch01"     # Appliance hostname
+KEYMAP="us"
+TIMEZONE="Asia/Kolkata"
+TARGET_DISK="auto"             # 'auto' picks first suitable drive (&gt;= 27 GB), or '/dev/sda', '/dev/nvme0n1'
+PART_STRATEGY="1"              # 1 = Guided A/B Dual-Slot
+SLOT_SIZE="10G"                # Root Slot A &amp; Slot B size (e.g. 10G, 16G, 20G)
+ADMIN_PW="YourStrongPass!2026" # Min 8 chars, cannot be M1Cr0N; leave "" to auto-generate
+REBOOT="yes"                   # Auto-reboot after 5s countdown
+
+# Simple WAN + LAN pre-configuration:
+WAN_IF="eth0"                  # Auto-resolves to first physical NIC (e.g. enp1s0)
+LAN_IF="eth1"                  # Auto-resolves to second physical NIC (e.g. enp2s0)
+LAN_IP="10.10.10.10"
+LAN_NETMASK="255.255.255.0"
+
+# Or multi-interface CIDR JSON (WAN + LAN + OPT1/DMZ, static or DHCP):
+# NET_INTERFACES_JSON='[{"role":"WAN","device":"enp1s0","mode":"dhcp"},{"role":"LAN","device":"enp2s0","mode":"static","ip":"10.10.10.10","cidr":24},{"role":"OPT1","device":"enp3s0","mode":"static","ip":"172.16.50.1","cidr":22}]'</code></pre>
+      </div>
+      <p><strong>Four ways to deliver <code>micron-kickstart.cfg</code>:</strong></p>
+      <ol>
+        <li><strong>Second USB Drive (no ISO remastering):</strong> Format a FAT32 USB stick with volume label <code>OEMDRV</code> or <code>MICRON_KS</code>, copy <code>micron-kickstart.cfg</code> (or <code>ks.cfg</code>) to its root, plug in alongside the Micron OS ISO USB, and boot <strong>Automated Unattended / Kickstart</strong>.</li>
+        <li><strong>Root of the Installer USB:</strong> Place <code>micron-kickstart.cfg</code> on the root of the bootable USB (<code>/run/live/medium/micron-kickstart.cfg</code>); the live ISO detects and runs it automatically.</li>
+        <li><strong>HTTP / PXE URL:</strong> Press <code>e</code> (GRUB) or <code>Tab</code> (SYSLINUX) on the Kickstart boot entry and append:
+          <div class="code-wrap"><button type="button" class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code>micron.ks=http://192.168.1.50/micron-kickstart.cfg</code></pre></div>
+        </li>
+        <li><strong>Manual CLI from Live Rescue Shell:</strong>
+          <div class="code-wrap"><button type="button" class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code>sudo /usr/local/micron/installer/install.sh --kickstart /path/to/micron-kickstart.cfg</code></pre></div>
+        </li>
+      </ol>
+      <div class="note">If <code>ADMIN_PW</code> is left empty in Kickstart, a random 16-character password is generated, displayed on the console at completion, and saved root-only to <code>/etc/micron/initial-admin-password</code> (delete it after first sign-in). Install check-in is on by default (see <a href="INSTALL_CHECKIN.md">INSTALL_CHECKIN.md</a>; set <code>INSTALL_CHECKIN="no"</code> in Kickstart or toggle it in <strong>System &rarr; Networking</strong>).</div>
+    </section>
+
+    <section class="card" id="first-boot">
+      <h2>5. First Boot</h2>
+      <p>Sign in on the console as <code>ministrator</code> with your Ministrator password. If no interface was pre-assigned during installation, the console starts <strong>1) Assign Interfaces</strong> automatically:</p>
+      <ol>
+        <li><code>Should VLANs be set up now [y|n]?</code> Answer <code>n</code> unless your ISP requires a VLAN tag on WAN. With <code>y</code>, enter a parent port and VLAN tag (1–4094).</li>
+        <li>Enter the <strong>WAN</strong> port name (e.g. <code>enp1s0</code> or <code>igc0</code>), or <code>a</code> to auto-detect by plugging in the cable.</li>
+        <li>Enter the <strong>LAN</strong> port name, or press Enter for a WAN-only appliance.</li>
+        <li>Enter <strong>OPT1</strong>, <strong>OPT2</strong>, ... ports, or press Enter to skip.</li>
+        <li>Confirm the summary with <code>y</code> to apply.</li>
+      </ol>
+      <p>The LAN receives <code>10.10.10.10/24</code> (unless configured otherwise) and WAN requests DHCP. <code>sudo</code> asks for the same password, and SSH refuses root password logins — sign in as <code>ministrator</code> instead.</p>
+    </section>
+
+    <section class="card" id="first-login">
+      <h2>6. First Login</h2>
+      <ol>
+        <li>Connect a computer to the LAN port.</li>
+        <li>Browse to <code>http://&lt;LAN address&gt;/</code> shown on the console banner (management UI runs on port 80; port 443 is reserved for the Clientless Gateway; optional HTTPS management runs on port 8443).</li>
+        <li>Sign in as <code>Ministrator</code> with the password set during installation.</li>
+        <li>Accept the one-time first-login <strong>Licence Agreement</strong> prompt.</li>
+        <li>Recommended post-login steps:
+          <ul>
+            <li>Enable two-step verification for your account (<code>/profile</code>).</li>
+            <li>Review hostname, DNS servers, and time zone (<code>/system</code>).</li>
+            <li>Configure <strong>Micron Web Shield</strong> profiles (<code>/webfilter?tab=shield</code>).</li>
+            <li>Install a trusted certificate for the Clientless Gateway (<code>/certificates</code>).</li>
+            <li>Review default firewall policies (<code>/firewall/rules</code>) and take a first backup (<code>/backup</code>).</li>
+          </ul>
+        </li>
+      </ol>
+    </section>
+
+    <section class="card" id="next-steps">
+      <h2>7. Next Steps</h2>
+      <ul>
+        <li>Harden the appliance: <a href="SECURITY_HARDENING.md">SECURITY_HARDENING.md</a></li>
+        <li>Upgrades and A/B rollback: <a href="MICRONOS_UPDATE_AND_UPGRADE_SPECIFICATION.md">MICRONOS_UPDATE_AND_UPGRADE_SPECIFICATION.md</a></li>
+        <li>Every module explained: <a href="MICRONOS_MODULE_REFERENCE.md">MICRONOS_MODULE_REFERENCE.md</a></li>
+        <li>Check appliance health any time from the console with <code>microctl doctor</code>.</li>
+      </ul>
+    </section>
+  </main>
+</div>
+
+<div class="lightbox" id="lightbox" onclick="this.classList.remove('open')">
+  <img id="lightboxImg" src="" alt="">
+</div>
+
+<script>
+function openLightbox(img) {
+  document.getElementById('lightboxImg').src = img.src;
+  document.getElementById('lightbox').classList.add('open');
+}
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') document.getElementById('lightbox').classList.remove('open');
+});
+function copyCode(btn) {
+  const txt = btn.nextElementSibling.textContent;
+  navigator.clipboard.writeText(txt).then(() => {
+    const old = btn.textContent;
+    btn.textContent = 'Copied!';
+    setTimeout(() => { btn.textContent = old; }, 1400);
+  });
+}
+</script>
+</body>
+</html>
