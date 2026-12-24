@@ -5,6 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Micron OS — Graphical Appliance Installer</title>
+<link rel="icon" href="/assets/favicon.ico" type="image/x-icon">
 <style>
 :root{
   --bg:#070c18;--surface:#0f172a;--surface-2:#162036;--surface-3:#1e293b;
@@ -165,7 +166,8 @@ label.field-label{display:block;font-size:.77rem;font-weight:600;color:var(--tex
   .shell{grid-template-columns:1fr;grid-template-rows:auto 1fr}
   .sidebar{flex-direction:row;align-items:center;padding:6px 10px;border-right:none;border-bottom:1px solid var(--border);gap:10px}
   .sidebar > div:first-child{display:flex;align-items:center;gap:10px;width:100%;justify-content:space-between}
-  .brand{margin-bottom:0;gap:7px}
+  .brand{margin-bottom:0;gap:7px;flex-direction:row!important;align-items:center!important}
+  .brand img{height:24px!important;max-width:110px!important}
   .brand-mark{width:26px;height:26px;font-size:13px}
   .brand-title{font-size:.9rem}
   .brand-sub{font-size:.64rem}
@@ -194,12 +196,9 @@ label.field-label{display:block;font-size:.77rem;font-weight:600;color:var(--tex
 <div class="shell">
   <aside class="sidebar">
     <div>
-      <div class="brand">
-        <div class="brand-mark">M</div>
-        <div>
-          <div class="brand-title">Micron OS</div>
-          <div class="brand-sub" id="verLabel">Loading...</div>
-        </div>
+      <div class="brand" style="flex-direction:column;align-items:flex-start;gap:6px">
+        <img src="/assets/logo_wh.png" alt="Micron OS" style="height:36px;width:auto;max-width:190px;object-fit:contain;display:block">
+        <div class="brand-sub" id="verLabel">Loading...</div>
       </div>
       <ul class="steps" id="stepper">
         <li class="step-item active" data-step="1" onclick="jumpStep(1)"><span class="step-num">1</span>Welcome &amp; Hardware</li>

@@ -34,6 +34,7 @@ GUI_DIR = Path(__file__).resolve().parent
 INSTALLER_DIR = GUI_DIR.parent
 REPO_DIR = INSTALLER_DIR.parent
 INDEX_HTML = GUI_DIR / "index.html"
+ASSETS_DIR = GUI_DIR / "assets"
 INSTALL_SH = INSTALLER_DIR / "install.sh"
 EULA_FILE = REPO_DIR / "EULA.txt"
 VERSION_FILE = REPO_DIR / "VERSION"
@@ -635,6 +636,26 @@ def make_handler(manager: InstallJobManager, dry_run: bool = False) -> type[Base
                 self.end_headers()
                 self.wfile.write(html)
                 return
+
+            if parsed.path.startswith("/assets/"):
+                fname = Path(parsed.path).name
+                asset = (ASSETS_DIR / fname).resolve()
+                if asset.is_file() and asset.parent == ASSETS_DIR.resolve():
+                    ext = asset.suffix.lower()
+                    ctype = {
+                        ".png": "image/png",
+                        ".ico": "image/x-icon",
+                        ".svg": "image/svg+xml",
+                        ".jpg": "image/jpeg",
+                    }.get(ext, "application/octet-stream")
+                    data = asset.read_bytes()
+                    self.send_response(HTTPStatus.OK)
+                    self.send_header("Content-Type", ctype)
+                    self.send_header("Cache-Control", "public, max-age=3600")
+                    self.send_header("Content-Length", str(len(data)))
+                    self.end_headers()
+                    self.wfile.write(data)
+                    return
 
             if parsed.path == "/api/system":
                 info = discover_system_info(dry_run=dry_run)
