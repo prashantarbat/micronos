@@ -38,7 +38,7 @@ sudo dd if=micronos-<version>-amd64.hybrid.iso of=/dev/sdX bs=4M status=progress
 
 For a virtual machine, attach the ISO as a virtual DVD instead.
 
-## 4. Boot Menu & Running the Installer
+## 4. Run the installer
 
 Boot from the USB drive or virtual DVD. Both **UEFI (GRUB)** and **Legacy BIOS (GRUB / ISOLINUX / SYSLINUX)** present the same 8-entry Micron OS Boot Menu:
 
