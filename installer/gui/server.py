@@ -637,7 +637,11 @@ def make_handler(manager: InstallJobManager, dry_run: bool = False) -> type[Base
                 return
 
             if parsed.path == "/api/system":
-                self._send_json(HTTPStatus.OK, discover_system_info(dry_run=dry_run))
+                info = discover_system_info(dry_run=dry_run)
+                with manager.lock:
+                    info["install_active"] = manager.running
+                    info["install_done"] = manager.done
+                self._send_json(HTTPStatus.OK, info)
                 return
 
             if parsed.path == "/api/events":

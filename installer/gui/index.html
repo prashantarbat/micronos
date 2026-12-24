@@ -639,6 +639,10 @@ async function boot() {
   document.getElementById('slotSize').addEventListener('change', renderPartitionBar);
   document.getElementById('adminPw').addEventListener('input', updatePwMeter);
   document.getElementById('adminPw2').addEventListener('input', updatePwMeter);
+  if (sysData.install_active || sysData.install_done) {
+    goStep(8);
+    connectEvents();
+  }
 }
 
 function renderDisks() {
@@ -994,7 +998,8 @@ function connectEvents() {
     }
     if (evt.line) {
       document.getElementById('instTransferLine').textContent = evt.line;
-      logBox.textContent += evt.line + '\n';
+      const lines = (logBox.textContent + evt.line + '\n').split('\n');
+      logBox.textContent = lines.length > 220 ? lines.slice(-200).join('\n') : lines.join('\n');
       logBox.scrollTop = logBox.scrollHeight;
       const spd = evt.line.match(/([0-9.]+\s*[KMG]B\/s)/i);
       if (spd) {
