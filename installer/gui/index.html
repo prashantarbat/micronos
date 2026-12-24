@@ -254,7 +254,7 @@ label.field-label{display:block;font-size:.77rem;font-weight:600;color:var(--tex
               <h2>Interface Role, IPv4 &amp; CIDR Assignment (Optional)</h2>
               <div class="hint" style="margin:2px 0 0">Assign WAN, LAN, and any additional OPT / DMZ / MGMT interfaces with DHCP or Static IPv4 + CIDR prefix. Leave device blank to configure after boot.</div>
             </div>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="addNetRow()">+ Add OPT / Other Interface</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnAddNetRow" onclick="addNetRow()">+ Add OPT / Other Interface</button>
           </div>
           <div style="overflow-x:auto">
             <table class="net-table">
@@ -444,15 +444,32 @@ function cidrOptions(selected) {
 
 function renderNetRows() {
   const tbody = document.getElementById('netRowsBody');
-  const nicOpts = (sel) => '<option value="">— Unassigned —</option>' + (sysData ? sysData.interfaces.map(n =>
-    '<option value="' + escHtml(n.name) + '"' + (sel === n.name ? ' selected' : '') + '>' + escHtml(n.name) + ' (' + escHtml(n.carrier.toUpperCase()) + ')</option>'
-  ).join('') : '');
+  const maxNics = sysData ? sysData.interfaces.length : 0;
+  const addBtn = document.getElementById('btnAddNetRow');
+  if (addBtn) {
+    const canAdd = maxNics > netRows.length;
+    addBtn.disabled = !canAdd;
+    addBtn.textContent = canAdd
+      ? '+ Add OPT / Other Interface (' + netRows.length + '/' + maxNics + ')'
+      : 'All ' + maxNics + ' Physical NICs Allocated';
+  }
+
+  const nicOpts = (rowIdx, sel) => {
+    const usedByOthers = new Set(
+      netRows.filter((r, idx) => idx !== rowIdx && r.device).map(r => r.device)
+    );
+    return '<option value="">— Unassigned —</option>' + (sysData ? sysData.interfaces.map(n => {
+      const taken = usedByOthers.has(n.name);
+      return '<option value="' + escHtml(n.name) + '"' + (sel === n.name ? ' selected' : '') + (taken ? ' disabled' : '') + '>' +
+        escHtml(n.name) + ' (' + escHtml(n.carrier.toUpperCase()) + (taken ? ' · in use' : '') + ')</option>';
+    }).join('') : '');
+  };
 
   tbody.innerHTML = netRows.map((r, i) => {
     const isStatic = r.mode === 'static';
     return '<tr>' +
       '<td><input class="input" style="font-family:var(--mono);font-weight:700" value="' + escHtml(r.role) + '" onchange="netRows[' + i + '].role=this.value.trim().toUpperCase()" placeholder="OPT1"></td>' +
-      '<td><select onchange="netRows[' + i + '].device=this.value">' + nicOpts(r.device) + '</select></td>' +
+      '<td><select onchange="netRows[' + i + '].device=this.value;renderNetRows()">' + nicOpts(i, r.device) + '</select></td>' +
       '<td><select onchange="netRows[' + i + '].mode=this.value;renderNetRows()">' +
         '<option value="dhcp"' + (!isStatic ? ' selected' : '') + '>DHCP</option>' +
         '<option value="static"' + (isStatic ? ' selected' : '') + '>Static IPv4</option>' +
@@ -468,6 +485,8 @@ function renderNetRows() {
 }
 
 function addNetRow() {
+  const maxNics = sysData ? sysData.interfaces.length : 0;
+  if (netRows.length >= maxNics) return;
   const optNum = netRows.length - 1;
   netRows.push({ role: 'OPT' + optNum, device: '', mode: 'static', ip: '', cidr: '24', gateway: '' });
   renderNetRows();
@@ -510,6 +529,9 @@ async function boot() {
     '<div class="nic-card"><div><span class="led ' + (n.carrier === 'up' ? 'led-up' : 'led-down') + '"></span><strong>' + escHtml(n.name) + '</strong> <span class="hint" style="margin-left:5px">' + escHtml(n.driver) + '</span><div class="hint" style="font-family:var(--mono)">' + escHtml(n.mac) + '</div></div><span class="pill ' + (n.carrier === 'up' ? 'pill-green' : 'pill-muted') + '">' + escHtml(n.carrier === 'up' ? n.speed : 'NO LINK') + '</span></div>'
   ).join('') || '<div class="hint">No physical network interfaces detected.</div>';
 
+  if (sysData.interfaces.length < netRows.length) {
+    netRows = netRows.slice(0, Math.max(1, sysData.interfaces.length));
+  }
   renderNetRows();
   if (sysData.disks.length > 0) selectedDisk = sysData.disks[0].path;
   renderDisks();
