@@ -38,42 +38,73 @@ sudo dd if=micronos-<version>-amd64.hybrid.iso of=/dev/sdX bs=4M status=progress
 
 For a virtual machine, attach the ISO as a virtual DVD instead.
 
-## 4. Run the installer
+## 4. Boot Menu & Running the Installer
 
-Boot from the media and choose **Install Micron OS**. The installer first
-shows the **Micron OS Licence Agreement** (`EULA.txt`). Choose **Accept** to
-continue; **Decline** stops the installer before any disk is touched. A
-kickstart install must set `ACCEPT_EULA="yes"`. Then come five steps:
+Boot from the USB drive or virtual DVD. Both **UEFI (GRUB)** and **Legacy BIOS (GRUB / ISOLINUX / SYSLINUX)** present the same 8-entry Micron OS Boot Menu:
 
-1. **Welcome and keyboard.**
-2. **Time zone.**
-3. **Storage.** Pick the target disk and a layout. The recommended layout is
-   *Guided A/B Dual Slot*: a 512 MB EFI partition, a 2 MB BIOS boot partition,
-   4 GB swap, two 10 GB root slots (A is active, B is the standby and upgrade
-   slot) and the rest of the disk for persistent data in `/var/lib/micron`.
-   **Everything on the target disk is erased.**
-4. **Administrator password.** This one password is used for the web UI
-   account `Ministrator` and for the console accounts `ministrator` and `root`.
-   There is no default: enter it twice, at least 8 characters. The published
-   factory password is refused. A kickstart install without `ADMIN_PW`
-   generates a random password, shows it at the end and saves it to
-   `/etc/micron/initial-admin-password` (delete that file after first sign-in).
-5. **Partitioning and deployment.** Partitions the disk, deploys the OS into
-   both A/B slots, and installs the bootloader. Network interfaces are left
-   unassigned by default—you choose the WAN and LAN ports on the console after
-   the first boot (section 5), unless a kickstart file sets `WAN_IF` /
-   `LAN_IF`.
+1. **Install Micron OS (Graphical GUI Installer) [Default]** — launches the full-screen 8-step Graphical Installer (`micron.installer=1 micron.gui=1`). Also reachable over the network on port `8090`, and falls back automatically to the CLI installer if no display/GPU is present.
+2. **Install Micron OS (CLI / Command-Line Text Installer)** — launches the interactive text/console installer (`micron.installer=1 micron.text=1`).
+3. **Install Micron OS (Graphical GUI — Safe Graphics / nomodeset)** — uses `nomodeset` for older GPUs, IPMI, or KVM consoles.
+4. **Install Micron OS (Automated Unattended / Kickstart)** — runs hands-free from a Kickstart answer file (`micron.installer=1 micron.autoinstall=1`).
+5. **Install Micron OS (Serial Console ttyS0 115200 — CLI)** — directs the CLI installer to `ttyS0` at 115200 8N1 for headless rackmount appliances.
+6. **Recovery: Emergency A/B Boot Slot Switcher (Slot A / B)** — switches the active boot slot if an upgrade fails (`micron.slot_rescue=1`).
+7. **Recovery: Live Appliance Console & Diagnostics** — boots the live console menu without touching disks.
+8. **Recovery: Root Emergency Maintenance Shell (Bash)** — drops directly to a root maintenance shell (`micron.shell=1`).
 
-Before it partitions the disk, the installer also says what the **install
-check-in** sends (appliance ID, hostname, version, uptime, boot slot, rule
-count and hardware, plus the public IP it comes from) and asks whether to keep
-it on. See [INSTALL_CHECKIN.md](INSTALL_CHECKIN.md); kickstart uses
-`INSTALL_CHECKIN="no"` to turn it off.
+### Graphical GUI Installer (8 Steps)
 
-Remove the installer media when asked and reboot.
+You can switch to the CLI installer at any time using the **Switch to CLI Installer** button in the top bar:
 
-Unattended installs for many branches are supported with a kickstart file; see
-`installer/micron-kickstart.cfg.example` and section 9 of the ISO guide.
+1. **Welcome & Hardware Pre-Flight** — displays detected CPU, RAM, UEFI/BIOS firmware, physical NICs, and writable storage drives with pass/warn readiness checks.
+2. **Licence Agreement (`EULA.txt`)** — review and accept the Micron OS Licence Agreement before any disk is touched.
+3. **System & Region** — set the appliance hostname, keyboard layout, and timezone (default `Asia/Kolkata`, plus UTC and global regions).
+4. **Network Interfaces (Optional)** — assign **WAN**, **LAN**, and additional **OPT / DMZ / MGMT** interfaces up to the number of detected physical NICs, each with **DHCP** or **Static IPv4 + CIDR prefix (`/8`–`/32`)** and optional gateway. Leave devices unassigned to configure from the console after first boot (section 5).
+5. **Storage & A/B Dual-Slot Layout** — select the target disk (with existing-data warnings), choose the Root Slot A/B size (`8G`–`20G`, recommended `10G`), and inspect the live **6-partition hybrid GPT** bar: 512 MB EFI, 2 MB BIOS boot, 4 GB swap, Slot A, Standby Slot B, and remainder for `/var/lib/micron`. **Everything on the target disk is erased.**
+6. **Ministrator Credentials** — set the unified password (minimum 8 characters; `M1Cr0N` is refused) for the Web UI (`Ministrator`), console/SSH (`ministrator`), and `root`.
+7. **Review & Confirm** — inspect every setting with **Edit** buttons to jump directly back to any step, then confirm erasure before writing to disk.
+8. **Install Appliance** — real-time progress bar, 6-milestone checklist, live installer log stream, and **Reboot Appliance Now** / **Power Off** buttons.
+
+Remove the installation media as soon as the screen turns off during reboot.
+
+### Automated Unattended Installation (Kickstart)
+
+For branch rollouts and repeatable lab/VM builds, use a Kickstart answer file (see [installer/micron-kickstart.cfg.example](../installer/micron-kickstart.cfg.example)):
+
+```bash
+ACCEPT_EULA="yes"              # Required — any other value aborts before touching disk
+HOSTNAME="micron-branch01"     # Appliance hostname
+KEYMAP="us"
+TIMEZONE="Asia/Kolkata"
+TARGET_DISK="auto"             # 'auto' picks first suitable drive (>= 27 GB), or '/dev/sda', '/dev/nvme0n1'
+PART_STRATEGY="1"              # 1 = Guided A/B Dual-Slot
+SLOT_SIZE="10G"                # Root Slot A & Slot B size (e.g. 10G, 16G, 20G)
+ADMIN_PW="YourStrongPass!2026" # Min 8 chars, cannot be M1Cr0N; leave "" to auto-generate
+REBOOT="yes"                   # Auto-reboot after 5s countdown
+
+# Simple WAN + LAN pre-configuration:
+WAN_IF="eth0"                  # Auto-resolves to first physical NIC (e.g. enp1s0)
+LAN_IF="eth1"                  # Auto-resolves to second physical NIC (e.g. enp2s0)
+LAN_IP="10.10.10.10"
+LAN_NETMASK="255.255.255.0"
+
+# Or multi-interface CIDR JSON (WAN + LAN + OPT1/DMZ, static or DHCP):
+# NET_INTERFACES_JSON='[{"role":"WAN","device":"enp1s0","mode":"dhcp"},{"role":"LAN","device":"enp2s0","mode":"static","ip":"10.10.10.10","cidr":24},{"role":"OPT1","device":"enp3s0","mode":"static","ip":"172.16.50.1","cidr":22}]'
+```
+
+**Four ways to deliver `micron-kickstart.cfg`:**
+
+1. **Second USB Drive (no ISO remastering):** Format a FAT32 USB stick with volume label **`OEMDRV`** or **`MICRON_KS`**, copy `micron-kickstart.cfg` (or `ks.cfg`) to its root, plug in alongside the Micron OS ISO USB, and boot **Automated Unattended / Kickstart**.
+2. **Root of the Installer USB:** Place `micron-kickstart.cfg` on the root of the bootable USB (`/run/live/medium/micron-kickstart.cfg`); the live ISO detects and runs it automatically.
+3. **HTTP / PXE URL:** Press `e` (GRUB) or `Tab` (SYSLINUX) on the Kickstart boot entry and append:
+   ```text
+   micron.ks=http://192.168.1.50/micron-kickstart.cfg
+   ```
+4. **Manual CLI from Live Rescue Shell:**
+   ```bash
+   sudo /usr/local/micron/installer/install.sh --kickstart /path/to/micron-kickstart.cfg
+   ```
+
+If `ADMIN_PW` is left empty in Kickstart, a random 16-character password is generated, displayed on the console at completion, and saved root-only to `/etc/micron/initial-admin-password` (delete it after first sign-in). Install check-in is on by default (see [INSTALL_CHECKIN.md](INSTALL_CHECKIN.md); set `INSTALL_CHECKIN="no"` in Kickstart or toggle it in **System → Networking**).
 
 ## 5. First boot
 

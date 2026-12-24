@@ -5,14 +5,15 @@
 # of Micron Firewall OS for bare-metal appliances, virtual machines, and clusters.
 #
 # Usage Methods:
-# 1. Place this file named 'micron-kickstart.cfg' or 'ks.cfg' on the root of your
-#    installation USB flash drive or ISO.
-# 2. Or pass it as a kernel boot argument in GRUB:
+# 1. Second USB drive (easiest): Format a FAT32 USB with volume label 'OEMDRV'
+#    or 'MICRON_KS' and place 'micron-kickstart.cfg' or 'ks.cfg' in its root.
+# 2. Installer USB root: Place 'micron-kickstart.cfg' or 'ks.cfg' on the root
+#    of your installation USB flash drive or ISO (/run/live/medium/).
+# 3. Boot argument (GRUB 'e' / SYSLINUX 'Tab') or PXE/HTTP URL:
 #      micron.kickstart=/path/to/micron-kickstart.cfg
-#    Or via network URL (PXE / HTTP / TFTP):
 #      micron.ks=http://192.168.1.50/micron-kickstart.cfg
-# 3. Or run directly from terminal:
-#      ./install.sh --kickstart /path/to/micron-kickstart.cfg
+# 4. Run directly from terminal:
+#      sudo /usr/local/micron/installer/install.sh --kickstart /path/to/micron-kickstart.cfg
 # ==============================================================================
 
 # ------------------------------------------------------------------------------
@@ -24,9 +25,10 @@
 ACCEPT_EULA="no"
 
 # ------------------------------------------------------------------------------
-# 1. Keyboard Layout & Localization
+# 1. Appliance Hostname, Keyboard Layout & Localization
 # ------------------------------------------------------------------------------
-# Supported values: us, uk, de, fr, es, it, br, jp, pl, ru, se
+HOSTNAME="micron-os"
+# Supported keymaps: us, uk, de, fr, es, it, br, jp, pl, ru, se
 KEYMAP="us"
 
 # ------------------------------------------------------------------------------
@@ -96,4 +98,9 @@ WAN_IF=""
 LAN_IF=""
 LAN_IP="10.10.10.10"
 LAN_NETMASK="255.255.255.0"
+
+# --- Advanced (WAN + LAN + OPT / DMZ with arbitrary CIDR masks & gateways) ---
+# When NET_INTERFACES_JSON is set, it writes full /etc/network/interfaces stanzas
+# for every listed interface (DHCP or Static IPv4/CIDR + optional gateway):
+# NET_INTERFACES_JSON='[{"role":"WAN","device":"enp1s0","mode":"dhcp"},{"role":"LAN","device":"enp2s0","mode":"static","ip":"10.10.10.10","cidr":24},{"role":"OPT1","device":"enp3s0","mode":"static","ip":"172.16.50.1","cidr":22}]'
 
