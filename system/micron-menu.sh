@@ -48,6 +48,19 @@ if [ -t 0 ] && [ -t 1 ] && [ -z "${SSH_ORIGINAL_COMMAND:-}" ] && [ -x /usr/local
                 esac
             done
             return 0 2>/dev/null || exit 0
+        elif grep -E -q "micron\.shell=1" /proc/cmdline 2>/dev/null; then
+            echo ""
+            echo -e "\033[1;36m══════════════════════════════════════════════════════════════════════\033[0m"
+            echo -e "\033[1;36m  Micron OS — Root Emergency Maintenance Shell\033[0m"
+            echo -e "\033[1;36m══════════════════════════════════════════════════════════════════════\033[0m"
+            echo "  Useful commands: lsblk, ip -br a, micron-slot-rescue, /usr/local/micron/installer/install.sh"
+            echo ""
+            export MICRON_SHELL=1
+            if [ "${EUID:-$(id -u)}" -eq 0 ]; then
+                exec /bin/bash -i
+            elif command -v sudo >/dev/null 2>&1; then
+                exec sudo /bin/bash -i
+            fi
         elif grep -E -q "micron\.(slot_rescue|rescue)" /proc/cmdline 2>/dev/null; then
             if [ -x /usr/local/bin/micron-slot-rescue ]; then
                 if [ "${EUID:-$(id -u)}" -eq 0 ]; then
