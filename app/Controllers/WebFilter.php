@@ -11,6 +11,7 @@ use App\Models\WebfilterCategoryModel;
 use App\Models\WebfilterFeedModel;
 use App\Models\WebfilterAccessLogModel;
 use App\Models\WebfilterAvDetectionModel;
+use App\Models\WebShieldProfileModel;
 
 /**
  * WebFilter Controller — Enterprise Web Proxy, Content Filtering, ACLs, and WPAD/PAC Auto-Discovery
@@ -122,6 +123,20 @@ class WebFilter extends BaseController
         $avDetections = $this->avModel->getRecent(50);
         $avStats      = $this->avModel->stats();
 
+        $shieldModel    = new WebShieldProfileModel();
+        $shieldProfiles = $shieldModel->allProfiles();
+        $activeShield   = $shieldModel->activeProfile();
+        $editShieldId   = (string) ($this->request->getGet('shield_edit') ?? ($activeShield['id'] ?? 'strict-corporate'));
+        $editShield     = $activeShield;
+        foreach ($shieldProfiles as $sp) {
+            if ($sp['id'] === $editShieldId) {
+                $editShield = $sp;
+                break;
+            }
+        }
+        $shieldRes    = $this->ipc->call('webshield.status', [])['result'] ?? null;
+        $shieldStatus = is_array($shieldRes) ? $shieldRes : ['active' => false, 'blocked_domains_count' => 0];
+
         return view('webfilter/index', [
             'title'           => 'Enterprise Web Proxy & Content Filter — MicronOS',
             'breadcrumb'      => 'Web Filter & Proxy',
@@ -138,6 +153,11 @@ class WebFilter extends BaseController
             'avStatus'        => $avStatus,
             'avDetections'    => $avDetections,
             'avStats'         => $avStats,
+            'shieldProfiles'  => $shieldProfiles,
+            'activeShield'    => $activeShield,
+            'editShield'      => $editShield,
+            'shieldStatus'    => $shieldStatus,
+            'shieldGroups'    => WebShieldProfileModel::CATEGORY_GROUPS,
             'isMock'          => $this->ipc->isMock(),
         ]);
     }
@@ -664,6 +684,107 @@ class WebFilter extends BaseController
     public function savePolicy(): \CodeIgniter\HTTP\RedirectResponse
     {
         return $this->saveFiltering();
+    }
+
+    /**
+     * Save or create a FortiGate-style Web Shield Profile and apply if active.
+     */
+    public function saveShieldProfile(): \CodeIgniter\HTTP\RedirectResponse
+    {
+        $model = new WebShieldProfileModel();
+        $id    = preg_replace('/[^a-z0-9_-]/i', '-', strtolower(trim((string) $this->request->getPost('profile_id')))) ?? '';
+        $name  = trim((string) $this->request->getPost('name'));
+        if ($name === '') {
+            return redirect()->to(base_url('webfilter?tab=shield'))->with('error', 'Profile name is required.');
+        }
+        if ($id === '' || $id === 'new') {
+            $id = strtolower(trim(preg_replace('/[^a-z0-9]+/i', '-', $name) ?? 'custom', '-')) ?: ('profile-' . time());
+        }
+
+        $catsIn = $this->request->getPost('cat');
+        $cats   = [];
+        foreach (WebShieldProfileModel::allCategoryKeys() as $k) {
+            $v        = is_array($catsIn) ? (string) ($catsIn[$k] ?? 'allow') : 'allow';
+            $cats[$k] = in_array($v, ['allow', 'monitor', 'block'], true) ? $v : 'allow';
+        }
+
+        $mode = (string) $this->request->getPost('inspection_mode');
+        if (! in_array($mode, ['certless_dns_sni', 'deep_squid_icap'], true)) {
+            $mode = 'certless_dns_sni';
+        }
+
+        $existing = $model->find($id);
+        $isActive = $this->request->getPost('activate_now') ? 1 : (int) ($existing['is_active'] ?? 0);
+        $data     = [
+            'id'                   => $id,
+            'name'                 => mb_substr($name, 0, 120),
+            'description'          => mb_substr(trim((string) $this->request->getPost('description')), 0, 500),
+            'is_active'            => $isActive,
+            'inspection_mode'      => $mode,
+            'target_zones'         => trim((string) $this->request->getPost('target_zones')) ?: 'all',
+            'enforce_safesearch'   => $this->request->getPost('enforce_safesearch') ? 1 : 0,
+            'youtube_restricted'   => $this->request->getPost('youtube_restricted') ? 1 : 0,
+            'block_doh_dot'        => $this->request->getPost('block_doh_dot') ? 1 : 0,
+            'block_quic_udp443'    => $this->request->getPost('block_quic_udp443') ? 1 : 0,
+            'categories_json'      => json_encode($cats),
+            'custom_allow_domains' => trim((string) $this->request->getPost('custom_allow_domains')),
+            'custom_block_domains' => trim((string) $this->request->getPost('custom_block_domains')),
+        ];
+
+        if ($existing) {
+            $model->update($id, $data);
+        } else {
+            $model->insert($data);
+        }
+
+        if ($isActive === 1) {
+            $model->activate($id);
+            $this->ipc->call('webshield.apply', WebShieldProfileModel::compileRpcPayload($data));
+        }
+
+        $this->audit('webfilter.shield.save', $id, "Saved Web Shield profile '{$name}' (active={$isActive})");
+
+        return redirect()->to(base_url('webfilter?tab=shield&shield_edit=' . rawurlencode($id)))
+            ->with('success', "Web Shield profile '{$name}' saved" . ($isActive ? ' and enforced.' : '.'));
+    }
+
+    /**
+     * Activate a Web Shield profile and apply it via micrond (`webshield.apply`).
+     */
+    public function activateShieldProfile(string $id): \CodeIgniter\HTTP\RedirectResponse
+    {
+        $model   = new WebShieldProfileModel();
+        $profile = $model->find($id);
+        if (! is_array($profile)) {
+            return redirect()->to(base_url('webfilter?tab=shield'))->with('error', 'Web Shield profile not found.');
+        }
+
+        $model->activate($id);
+        $this->ipc->call('webshield.apply', WebShieldProfileModel::compileRpcPayload($profile));
+        $this->audit('webfilter.shield.activate', $id, "Activated Web Shield profile '{$profile['name']}'");
+
+        return redirect()->to(base_url('webfilter?tab=shield&shield_edit=' . rawurlencode($id)))
+            ->with('success', "Web Shield profile '{$profile['name']}' is now active and enforcing.");
+    }
+
+    /**
+     * Delete a custom Web Shield profile (built-in active profile cannot be deleted while active).
+     */
+    public function deleteShieldProfile(string $id): \CodeIgniter\HTTP\RedirectResponse
+    {
+        $model   = new WebShieldProfileModel();
+        $profile = $model->find($id);
+        if (! is_array($profile)) {
+            return redirect()->to(base_url('webfilter?tab=shield'))->with('error', 'Profile not found.');
+        }
+        if (! empty($profile['is_active'])) {
+            return redirect()->to(base_url('webfilter?tab=shield'))->with('error', 'Activate another profile before deleting the active one.');
+        }
+
+        $model->delete($id);
+        $this->audit('webfilter.shield.delete', $id, "Deleted Web Shield profile '{$profile['name']}'");
+
+        return redirect()->to(base_url('webfilter?tab=shield'))->with('success', "Deleted Web Shield profile '{$profile['name']}'.");
     }
 
     /**

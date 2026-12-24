@@ -3891,6 +3891,165 @@ class RpcHandler(NetworkMixin, OpsMixin, ToolkitMixin):
             "message": (inst.stdout or inst.stderr or "RAUC OTA install completed").strip()[:240],
         }
 
+    async def rpc_webshield_apply(self, params: Dict[str, Any]) -> Dict[str, Any]:
+        """Apply FortiGate-style certificate-less Web Shield profile (Unbound RPZ, SafeSearch, YouTube Restricted, DoH/DoT & QUIC blocking)."""
+        profile_id = str(params.get("profile_id") or "custom").strip()[:64]
+        profile_name = str(params.get("profile_name") or "Custom").strip()[:120]
+        inspection_mode = str(params.get("inspection_mode") or "certless_dns_sni").strip()
+        enforce_safesearch = bool(params.get("enforce_safesearch", False))
+        youtube_restricted = bool(params.get("youtube_restricted", False))
+        block_doh_dot = bool(params.get("block_doh_dot", True))
+        block_quic = bool(params.get("block_quic_udp443", False))
+        blocked_cats = [str(c).strip().lower() for c in (params.get("blocked_categories") or []) if str(c).strip()]
+
+        dom_re = re.compile(r"^[a-z0-9][a-z0-9.-]{1,250}\.[a-z]{2,}$")
+        allow_set = {str(d).strip().lower().lstrip("*.") for d in (params.get("allow_domains") or []) if dom_re.match(str(d).strip().lower().lstrip("*.")) }
+        block_set = {str(d).strip().lower().lstrip("*.") for d in (params.get("block_domains") or []) if dom_re.match(str(d).strip().lower().lstrip("*.")) }
+
+        # Curated baseline domains per category + any locally synced category lists in /var/lib/micron/webshield/<cat>.txt
+        builtin_cat_domains: Dict[str, list[str]] = {
+            "social_media": ["facebook.com", "instagram.com", "tiktok.com", "x.com", "twitter.com", "snapchat.com", "reddit.com"],
+            "streaming": ["netflix.com", "twitch.tv", "hulu.com", "disneyplus.com", "primevideo.com"],
+            "gaming": ["steampowered.com", "store.steampowered.com", "roblox.com", "epicgames.com", "ea.com"],
+            "gambling": ["bet365.com", "draftkings.com", "pokerstars.com", "888casino.com"],
+            "piracy_torrents": ["thepiratebay.org", "1337x.to", "yts.mx", "nyaa.si"],
+            "vpn_proxy_bypass": ["hidemyass.com", "proxysite.com", "kproxy.com", "croxyproxy.com"],
+            "ads_trackers": ["doubleclick.net", "googlesyndication.com", "adnxs.com", "taboola.com", "outbrain.com"],
+            "cryptomining": ["coinhive.com", "minergate.com", "cryptoloot.pro"],
+            "ai_tools": ["chat.openai.com", "chatgpt.com", "claude.ai", "character.ai"],
+            "adult": ["pornhub.com", "xvideos.com", "xnxx.com", "xhamster.com"],
+            "malware": ["eicar.org"],
+            "phishing": [],
+        }
+
+        state_dir = os.environ.get("MICRON_WEBSHIELD_STATE_DIR", "/var/lib/micron/webshield")
+        unbound_conf = os.environ.get("MICRON_WEBSHIELD_UNBOUND_CONF", "/etc/unbound/unbound.conf.d/60-micron-webshield.conf")
+        nft_conf = os.environ.get("MICRON_WEBSHIELD_NFT_CONF", "/etc/nftables.d/65-micron-webshield.nft")
+
+        for cat in blocked_cats:
+            for d in builtin_cat_domains.get(cat, []):
+                block_set.add(d)
+            cat_file = os.path.join(state_dir, f"{cat}.txt")
+            if os.path.isfile(cat_file):
+                try:
+                    with open(cat_file, encoding="utf-8", errors="ignore") as fh:
+                        for line in fh:
+                            d = line.strip().lower().lstrip("*.")
+                            if d and not d.startswith("#") and dom_re.match(d):
+                                block_set.add(d)
+                except OSError:
+                    pass
+
+        if block_doh_dot:
+            for doh in ("use-application-dns.net", "dns.google", "cloudflare-dns.com", "dns.quad9.net", "doh.opendns.com", "dns.nextdns.io"):
+                block_set.add(doh)
+
+        final_blocks = sorted(block_set - allow_set)
+
+        lines = [
+            f"# Micron OS Web Shield — Profile: {profile_name} ({profile_id})",
+            "server:",
+        ]
+        if enforce_safesearch:
+            lines.extend([
+                '    # SafeSearch Enforcement (Google & Bing)',
+                '    local-zone: "www.google.com." redirect',
+                '    local-data: "www.google.com. 3600 IN CNAME forcesafesearch.google.com."',
+                '    local-zone: "www.bing.com." redirect',
+                '    local-data: "www.bing.com. 3600 IN CNAME strict.bing.com."',
+            ])
+        if youtube_restricted:
+            lines.extend([
+                '    # YouTube Restricted Mode',
+                '    local-zone: "www.youtube.com." redirect',
+                '    local-data: "www.youtube.com. 3600 IN CNAME restrict.youtube.com."',
+                '    local-zone: "m.youtube.com." redirect',
+                '    local-data: "m.youtube.com. 3600 IN CNAME restrict.youtube.com."',
+            ])
+        for d in final_blocks:
+            lines.append(f'    local-zone: "{d}." always_nxdomain')
+
+        nft_lines = [
+            f"# Micron OS Web Shield — Egress Guardrails ({profile_id})",
+            "table inet micron_webshield {",
+            "    chain forward {",
+            "        type filter hook forward priority -5; policy accept;",
+        ]
+        if block_doh_dot:
+            nft_lines.append("        tcp dport 853 reject with tcp reset comment \"webshield-block-dot\"")
+        if block_quic:
+            nft_lines.append("        udp dport 443 reject comment \"webshield-block-quic\"")
+        nft_lines.extend(["    }", "}"])
+
+        try:
+            os.makedirs(state_dir, exist_ok=True)
+            os.makedirs(os.path.dirname(unbound_conf), exist_ok=True)
+            os.makedirs(os.path.dirname(nft_conf), exist_ok=True)
+            with open(unbound_conf, "w", encoding="utf-8") as fh:
+                fh.write("\n".join(lines) + "\n")
+            with open(nft_conf, "w", encoding="utf-8") as fh:
+                fh.write("\n".join(nft_lines) + "\n")
+            meta = {
+                "profile_id": profile_id,
+                "profile_name": profile_name,
+                "inspection_mode": inspection_mode,
+                "enforce_safesearch": enforce_safesearch,
+                "youtube_restricted": youtube_restricted,
+                "block_doh_dot": block_doh_dot,
+                "block_quic_udp443": block_quic,
+                "blocked_categories": blocked_cats,
+                "blocked_domains_count": len(final_blocks),
+                "applied_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            }
+            with open(os.path.join(state_dir, "active.json"), "w", encoding="utf-8") as fh:
+                json.dump(meta, fh, indent=2)
+        except OSError as exc:
+            return {"success": False, "status": "error", "message": f"Failed writing Web Shield config: {exc}"}
+
+        # Reload unbound and nftables if present on live appliance
+        if OpsMixin._which("unbound-checkconf") and os.geteuid() == 0:
+            chk = self._run(["unbound-checkconf", unbound_conf])
+            if chk.returncode == 0 and OpsMixin._which("systemctl"):
+                self._run(["systemctl", "reload-or-restart", "unbound"])
+        if OpsMixin._which("nft") and os.geteuid() == 0:
+            self._run(["nft", "-f", nft_conf])
+
+        return {
+            "success": True,
+            "status": "applied",
+            "profile_id": profile_id,
+            "profile_name": profile_name,
+            "blocked_domains_count": len(final_blocks),
+            "unbound_conf": unbound_conf,
+            "nft_conf": nft_conf,
+        }
+
+    async def rpc_webshield_status(self, params: Dict[str, Any]) -> Dict[str, Any]:
+        """Return active Web Shield profile and enforcement telemetry."""
+        state_dir = os.environ.get("MICRON_WEBSHIELD_STATE_DIR", "/var/lib/micron/webshield")
+        unbound_conf = os.environ.get("MICRON_WEBSHIELD_UNBOUND_CONF", "/etc/unbound/unbound.conf.d/60-micron-webshield.conf")
+        active_file = os.path.join(state_dir, "active.json")
+        meta: Dict[str, Any] = {}
+        if os.path.isfile(active_file):
+            try:
+                with open(active_file, encoding="utf-8") as fh:
+                    meta = json.load(fh)
+            except Exception:
+                meta = {}
+        return {
+            "success": True,
+            "active": os.path.isfile(unbound_conf) and bool(meta),
+            "profile_id": meta.get("profile_id", ""),
+            "profile_name": meta.get("profile_name", ""),
+            "inspection_mode": meta.get("inspection_mode", "certless_dns_sni"),
+            "enforce_safesearch": bool(meta.get("enforce_safesearch", False)),
+            "youtube_restricted": bool(meta.get("youtube_restricted", False)),
+            "block_doh_dot": bool(meta.get("block_doh_dot", False)),
+            "block_quic_udp443": bool(meta.get("block_quic_udp443", False)),
+            "blocked_domains_count": int(meta.get("blocked_domains_count", 0)),
+            "applied_at": meta.get("applied_at", ""),
+        }
+
     # ------------------ Network Interface Methods ------------------
     async def rpc_interface_list(self, params: Dict[str, Any]) -> Dict[str, Any]:
         res = subprocess.run(["ip", "-j", "addr", "show"], capture_output=True, text=True)

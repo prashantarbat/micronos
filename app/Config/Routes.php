@@ -568,6 +568,10 @@ $routes->group('webfilter', ['filter' => 'permission:webfilter.view'], function 
     $r->get('logs/data', 'WebFilter::logsData');
     $r->post('reload', 'WebFilter::reload', ['filter' => 'permission:webfilter.reload']);
     $r->post('policy/save', 'WebFilter::savePolicy', ['filter' => 'permission:webfilter.policy.edit']);
+    // FortiGate-style Zero-Cert Web Shield Profiles (Unbound RPZ + SafeSearch + DoH/DoT blocker)
+    $r->post('shield/save', 'WebFilter::saveShieldProfile', ['filter' => 'permission:webfilter.policy.edit']);
+    $r->post('shield/(:segment)/activate', 'WebFilter::activateShieldProfile/$1', ['filter' => 'permission:webfilter.policy.edit']);
+    $r->post('shield/(:segment)/delete', 'WebFilter::deleteShieldProfile/$1', ['filter' => 'permission:webfilter.policy.edit']);
 });
 
 // ---- IDS/IPS ----

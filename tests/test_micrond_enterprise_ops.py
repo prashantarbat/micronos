@@ -91,6 +91,52 @@ class TestMicrondEnterpriseOps(unittest.TestCase):
         bad_dir = asyncio.run(self.handler.rpc_system_ota_install({"bundle": "/root/image.raucb"}))
         self.assertFalse(bad_dir["success"])
 
+    def test_webshield_apply_and_status(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.environ["MICRON_WEBSHIELD_STATE_DIR"] = os.path.join(tmp, "state")
+            os.environ["MICRON_WEBSHIELD_UNBOUND_CONF"] = os.path.join(tmp, "unbound", "60-micron-webshield.conf")
+            os.environ["MICRON_WEBSHIELD_NFT_CONF"] = os.path.join(tmp, "nft", "65-micron-webshield.nft")
+            try:
+                res = asyncio.run(
+                    self.handler.rpc_webshield_apply(
+                        {
+                            "profile_id": "school-child-safe",
+                            "profile_name": "School / Child-Safe",
+                            "enforce_safesearch": True,
+                            "youtube_restricted": True,
+                            "block_doh_dot": True,
+                            "block_quic_udp443": True,
+                            "blocked_categories": ["social_media", "gambling"],
+                            "allow_domains": ["reddit.com"],
+                            "block_domains": ["bad-custom.example"],
+                        }
+                    )
+                )
+                self.assertTrue(res["success"])
+                self.assertGreaterEqual(res["blocked_domains_count"], 10)
+                with open(res["unbound_conf"], encoding="utf-8") as fh:
+                    uconf = fh.read()
+                self.assertIn("forcesafesearch.google.com", uconf)
+                self.assertIn("restrict.youtube.com", uconf)
+                self.assertIn("use-application-dns.net", uconf)
+                self.assertIn("bad-custom.example", uconf)
+                self.assertNotIn('"reddit.com." always_nxdomain', uconf)
+
+                with open(res["nft_conf"], encoding="utf-8") as fh:
+                    nconf = fh.read()
+                self.assertIn("tcp dport 853", nconf)
+                self.assertIn("udp dport 443", nconf)
+
+                st = asyncio.run(self.handler.rpc_webshield_status({}))
+                self.assertTrue(st["success"])
+                self.assertTrue(st["active"])
+                self.assertEqual(st["profile_id"], "school-child-safe")
+                self.assertTrue(st["enforce_safesearch"])
+            finally:
+                os.environ.pop("MICRON_WEBSHIELD_STATE_DIR", None)
+                os.environ.pop("MICRON_WEBSHIELD_UNBOUND_CONF", None)
+                os.environ.pop("MICRON_WEBSHIELD_NFT_CONF", None)
+
 
 if __name__ == "__main__":
     unittest.main()
