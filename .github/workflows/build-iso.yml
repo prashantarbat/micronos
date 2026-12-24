@@ -34,10 +34,13 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             live-build debootstrap debian-archive-keyring squashfs-tools xorriso \
             isolinux syslinux-common grub-pc-bin grub-efi-amd64-bin mtools dosfstools \
-            zstd rsync composer php-cli php-intl php-mbstring php-sqlite3 php-curl php-xml
+            zstd rsync unzip composer php-cli php-intl php-mbstring php-sqlite3 php-curl php-xml php-zip
           if [ ! -e /usr/share/debootstrap/scripts/trixie ]; then
             sudo ln -sf sid /usr/share/debootstrap/scripts/trixie
           fi
+
+      - name: Install Composer dependencies (vendor/)
+        run: composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
 
       - name: Prepare output directory and build ISO
         run: |
