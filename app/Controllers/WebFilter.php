@@ -691,14 +691,22 @@ class WebFilter extends BaseController
      */
     public function saveShieldProfile(): \CodeIgniter\HTTP\RedirectResponse
     {
-        $model = new WebShieldProfileModel();
-        $id    = preg_replace('/[^a-z0-9_-]/i', '-', strtolower(trim((string) $this->request->getPost('profile_id')))) ?? '';
-        $name  = trim((string) $this->request->getPost('name'));
+        $model      = new WebShieldProfileModel();
+        $rawId      = trim((string) $this->request->getPost('profile_id'));
+        $isCreating = ($rawId === '' || $rawId === 'new');
+        $id         = preg_replace('/[^a-z0-9_-]/i', '-', strtolower($rawId)) ?? '';
+        $name       = trim((string) $this->request->getPost('name'));
         if ($name === '') {
             return redirect()->to(base_url('webfilter?tab=shield'))->with('error', 'Profile name is required.');
         }
-        if ($id === '' || $id === 'new') {
-            $id = strtolower(trim(preg_replace('/[^a-z0-9]+/i', '-', $name) ?? 'custom', '-')) ?: ('profile-' . time());
+        if ($isCreating) {
+            $base = strtolower(trim(preg_replace('/[^a-z0-9]+/i', '-', $name) ?? 'custom', '-')) ?: ('profile-' . time());
+            $id   = $base;
+            $n    = 2;
+            while ($model->find($id) !== null) {
+                $id = $base . '-' . $n;
+                $n++;
+            }
         }
 
         $catsIn = $this->request->getPost('cat');

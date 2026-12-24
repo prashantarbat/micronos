@@ -40,8 +40,15 @@ if [ -z "${BROWSER_BIN}" ] || ! command -v xinit >/dev/null 2>&1 || [ "${HAS_DIS
     exec bash "${INSTALLER_SH}" "$@"
 fi
 
+# Bind localhost by default so untrusted LAN hosts cannot hit the installer API.
+# Pass micron.remote_gui=1 on the boot command line to allow remote LAN access.
+GUI_HOST="127.0.0.1"
+if [ -r /proc/cmdline ] && grep -q "micron\.remote_gui=1" /proc/cmdline 2>/dev/null; then
+    GUI_HOST="0.0.0.0"
+fi
+
 # Start the local graphical installer backend
-python3 "${SERVER_PY}" --host 0.0.0.0 --port "${GUI_PORT}" >/var/log/micron-gui-installer.log 2>&1 &
+python3 "${SERVER_PY}" --host "${GUI_HOST}" --port "${GUI_PORT}" >/var/log/micron-gui-installer.log 2>&1 &
 SERVER_PID=$!
 
 cleanup() {

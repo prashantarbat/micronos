@@ -756,7 +756,7 @@ def make_handler(manager: InstallJobManager, dry_run: bool = False) -> type[Base
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Micron OS Graphical Installer Server")
-    parser.add_argument("--host", default="0.0.0.0")
+    parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8090)
     parser.add_argument("--dry-run", action="store_true", help="Preview mode (simulated disks & install)")
     args = parser.parse_args()
