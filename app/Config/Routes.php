@@ -572,6 +572,9 @@ $routes->group('webfilter', ['filter' => 'permission:webfilter.view'], function 
     $r->post('shield/save', 'WebFilter::saveShieldProfile', ['filter' => 'permission:webfilter.policy.edit']);
     $r->post('shield/(:segment)/activate', 'WebFilter::activateShieldProfile/$1', ['filter' => 'permission:webfilter.policy.edit']);
     $r->post('shield/(:segment)/delete', 'WebFilter::deleteShieldProfile/$1', ['filter' => 'permission:webfilter.policy.edit']);
+    $r->post('shield/test-domain', 'WebFilter::testShieldDomain');
+    $r->post('shield/override', 'WebFilter::quickOverrideShieldDomain', ['filter' => 'permission:webfilter.policy.edit']);
+    $r->post('shield/sync-feeds', 'WebFilter::syncShieldFeeds', ['filter' => 'permission:webfilter.categories.manage']);
 });
 
 // ---- IDS/IPS ----

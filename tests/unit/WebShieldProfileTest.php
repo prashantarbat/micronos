@@ -48,4 +48,47 @@ final class WebShieldProfileTest extends CIUnitTestCase
         // Restore strict-corporate as active default
         $model->activate('strict-corporate');
     }
+
+    public function testEvaluateDomainCoversSafeSearchDohCategoryAndOverrides(): void
+    {
+        $profile = [
+            'enforce_safesearch'   => 1,
+            'youtube_restricted'   => 1,
+            'block_doh_dot'        => 1,
+            'categories'           => ['social_media' => 'block', 'ai_tools' => 'monitor'],
+            'custom_allow_domains' => 'facebook.com',
+            'custom_block_domains' => 'distraction.example',
+        ];
+
+        $ss = WebShieldProfileModel::evaluateDomain($profile, 'https://www.google.com/search?q=test');
+        $this->assertSame('redirect', $ss['verdict']);
+        $this->assertSame('safesearch', $ss['category']);
+
+        $yt = WebShieldProfileModel::evaluateDomain($profile, 'www.youtube.com');
+        $this->assertSame('redirect', $yt['verdict']);
+        $this->assertSame('youtube_safe', $yt['category']);
+
+        $doh = WebShieldProfileModel::evaluateDomain($profile, 'dns.google');
+        $this->assertSame('block', $doh['verdict']);
+        $this->assertSame('anti_doh', $doh['category']);
+
+        // Whitelist overrides blocked social_media category
+        $wl = WebShieldProfileModel::evaluateDomain($profile, 'm.facebook.com');
+        $this->assertSame('allow', $wl['verdict']);
+        $this->assertSame('whitelist', $wl['category']);
+
+        // Other social_media domain still blocked
+        $sm = WebShieldProfileModel::evaluateDomain($profile, 'tiktok.com');
+        $this->assertSame('block', $sm['verdict']);
+        $this->assertSame('social_media', $sm['category']);
+
+        // Monitored category
+        $ai = WebShieldProfileModel::evaluateDomain($profile, 'chatgpt.com');
+        $this->assertSame('monitor', $ai['verdict']);
+
+        // Custom blacklist
+        $bl = WebShieldProfileModel::evaluateDomain($profile, 'sub.distraction.example');
+        $this->assertSame('block', $bl['verdict']);
+        $this->assertSame('blacklist', $bl['category']);
+    }
 }

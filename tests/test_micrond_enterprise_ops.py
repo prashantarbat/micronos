@@ -132,6 +132,10 @@ class TestMicrondEnterpriseOps(unittest.TestCase):
                 self.assertTrue(st["active"])
                 self.assertEqual(st["profile_id"], "school-child-safe")
                 self.assertTrue(st["enforce_safesearch"])
+
+                sync = asyncio.run(self.handler.rpc_webshield_sync_feeds({"simulate": True}))
+                self.assertTrue(sync["success"])
+                self.assertIn("ads_trackers", sync["synced"])
             finally:
                 os.environ.pop("MICRON_WEBSHIELD_STATE_DIR", None)
                 os.environ.pop("MICRON_WEBSHIELD_UNBOUND_CONF", None)

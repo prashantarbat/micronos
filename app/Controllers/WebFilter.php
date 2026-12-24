@@ -788,6 +788,87 @@ class WebFilter extends BaseController
     }
 
     /**
+     * AJAX: Test how the selected (or active) Web Shield profile handles a domain.
+     */
+    public function testShieldDomain(): \CodeIgniter\HTTP\ResponseInterface
+    {
+        $domain    = (string) $this->request->getPost('domain');
+        $profileId = (string) $this->request->getPost('profile_id');
+        $model     = new WebShieldProfileModel();
+        $profile   = $profileId !== '' ? ($model->find($profileId) ?? $model->activeProfile()) : $model->activeProfile();
+        if (! is_array($profile)) {
+            return $this->response->setStatusCode(404)->setJSON(['csrf' => csrf_hash(), 'ok' => false, 'reason' => 'No Web Shield profile found.']);
+        }
+
+        $eval = WebShieldProfileModel::evaluateDomain($profile, $domain);
+
+        return $this->response->setJSON([
+            'csrf'         => csrf_hash(),
+            'ok'           => $eval['verdict'] !== 'invalid',
+            'profile_id'   => $profile['id'],
+            'profile_name' => $profile['name'],
+        ] + $eval);
+    }
+
+    /**
+     * One-click Whitelist / Blacklist override for a tested domain.
+     */
+    public function quickOverrideShieldDomain(): \CodeIgniter\HTTP\RedirectResponse
+    {
+        $profileId = trim((string) $this->request->getPost('profile_id'));
+        $domain    = strtolower(trim((string) $this->request->getPost('domain')));
+        $action    = (string) $this->request->getPost('override_action'); // allow | block
+
+        $model   = new WebShieldProfileModel();
+        $profile = $profileId !== '' ? $model->find($profileId) : $model->activeProfile();
+        if (! is_array($profile) || ! preg_match('/^[a-z0-9][a-z0-9.-]{1,250}\.[a-z]{2,}$/', $domain) || ! in_array($action, ['allow', 'block'], true)) {
+            return redirect()->to(base_url('webfilter?tab=shield'))->with('error', 'Invalid domain override request.');
+        }
+
+        $allows = array_values(array_diff(WebShieldProfileModel::parseDomains((string) ($profile['custom_allow_domains'] ?? '')), [$domain]));
+        $blocks = array_values(array_diff(WebShieldProfileModel::parseDomains((string) ($profile['custom_block_domains'] ?? '')), [$domain]));
+        if ($action === 'allow') {
+            $allows[] = $domain;
+        } else {
+            $blocks[] = $domain;
+        }
+
+        $updated = [
+            'custom_allow_domains' => implode("\n", $allows),
+            'custom_block_domains' => implode("\n", $blocks),
+        ];
+        $model->update($profile['id'], $updated);
+
+        if (! empty($profile['is_active'])) {
+            $this->ipc->call('webshield.apply', WebShieldProfileModel::compileRpcPayload(array_merge($profile, $updated)));
+        }
+        $this->audit('webfilter.shield.override', $profile['id'], "Added {$domain} to {$action} override list");
+
+        return redirect()->to(base_url('webfilter?tab=shield&shield_edit=' . rawurlencode($profile['id'])))
+            ->with('success', "Domain '{$domain}' added to " . strtoupper($action) . " override list.");
+    }
+
+    /**
+     * Sync open-source Web Shield category feeds via micrond and re-apply active profile.
+     */
+    public function syncShieldFeeds(): \CodeIgniter\HTTP\RedirectResponse
+    {
+        $res   = $this->ipc->call('webshield.sync_feeds', [])['result'] ?? [];
+        $model = new WebShieldProfileModel();
+        if ($active = $model->activeProfile()) {
+            $this->ipc->call('webshield.apply', WebShieldProfileModel::compileRpcPayload($active));
+        }
+
+        $total = (int) ($res['total_domains'] ?? 0);
+        $this->audit('webfilter.shield.sync', 'feeds', "Synced Web Shield open category feeds ({$total} domains)");
+
+        return redirect()->to(base_url('webfilter?tab=shield'))
+            ->with('success', $total > 0
+                ? sprintf('Web Shield category feeds synced (%s domains) and active profile re-applied.', number_format($total))
+                : 'Web Shield feed sync triggered and active profile re-applied.');
+    }
+
+    /**
      * Writes a Web Filter security event to the audit trail (best-effort).
      */
     private function audit(string $action, string $target, string $desc, string $actionType = 'security', ?string $oldState = null): void

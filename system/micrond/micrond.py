@@ -4050,6 +4050,58 @@ class RpcHandler(NetworkMixin, OpsMixin, ToolkitMixin):
             "applied_at": meta.get("applied_at", ""),
         }
 
+    async def rpc_webshield_sync_feeds(self, params: Dict[str, Any]) -> Dict[str, Any]:
+        """Download curated open-source category feeds into /var/lib/micron/webshield/<cat>.txt."""
+        import urllib.request
+
+        state_dir = os.environ.get("MICRON_WEBSHIELD_STATE_DIR", "/var/lib/micron/webshield")
+        os.makedirs(state_dir, exist_ok=True)
+        feeds: Dict[str, str] = {
+            "ads_trackers": "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/domains/light.txt",
+            "malware": "https://urlhaus.abuse.ch/downloads/hostfile/",
+            "gambling": "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/domains/gambling.txt",
+        }
+        dom_re = re.compile(r"^[a-z0-9][a-z0-9.-]{1,250}\.[a-z]{2,}$")
+        synced: Dict[str, int] = {}
+        errors: list[str] = []
+
+        if params.get("simulate"):
+            for cat in feeds:
+                synced[cat] = 0
+            return {"success": True, "status": "simulated", "synced": synced, "errors": []}
+
+        for cat, url in feeds.items():
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": "MicronOS-WebShield/1.0"})
+                with urllib.request.urlopen(req, timeout=15) as resp:
+                    body = resp.read(8 * 1024 * 1024).decode("utf-8", errors="ignore")
+                domains = set()
+                for line in body.splitlines():
+                    line = line.strip().lower()
+                    if not line or line.startswith("#"):
+                        continue
+                    parts = line.split()
+                    cand = parts[1] if len(parts) >= 2 and parts[0] in ("0.0.0.0", "127.0.0.1") else parts[0]
+                    cand = cand.lstrip("*.")
+                    if dom_re.match(cand):
+                        domains.add(cand)
+                        if len(domains) >= 50000:
+                            break
+                out_path = os.path.join(state_dir, f"{cat}.txt")
+                with open(out_path, "w", encoding="utf-8") as fh:
+                    fh.write("\n".join(sorted(domains)) + "\n")
+                synced[cat] = len(domains)
+            except Exception as exc:
+                errors.append(f"{cat}: {exc}")
+
+        return {
+            "success": len(synced) > 0,
+            "status": "synced" if synced else "error",
+            "synced": synced,
+            "total_domains": sum(synced.values()),
+            "errors": errors,
+        }
+
     # ------------------ Network Interface Methods ------------------
     async def rpc_interface_list(self, params: Dict[str, Any]) -> Dict[str, Any]:
         res = subprocess.run(["ip", "-j", "addr", "show"], capture_output=True, text=True)

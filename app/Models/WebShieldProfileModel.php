@@ -169,4 +169,97 @@ class WebShieldProfileModel extends Model
 
         return array_values(array_unique($out));
     }
+
+    /**
+     * Built-in baseline domain map mirrored from micrond for instant verdict previews.
+     *
+     * @var array<string, list<string>>
+     */
+    public const BUILTIN_DOMAINS = [
+        'social_media'     => ['facebook.com', 'instagram.com', 'tiktok.com', 'x.com', 'twitter.com', 'snapchat.com', 'reddit.com'],
+        'streaming'        => ['netflix.com', 'twitch.tv', 'hulu.com', 'disneyplus.com', 'primevideo.com'],
+        'gaming'           => ['steampowered.com', 'store.steampowered.com', 'roblox.com', 'epicgames.com', 'ea.com'],
+        'gambling'         => ['bet365.com', 'draftkings.com', 'pokerstars.com', '888casino.com'],
+        'piracy_torrents'  => ['thepiratebay.org', '1337x.to', 'yts.mx', 'nyaa.si'],
+        'vpn_proxy_bypass' => ['hidemyass.com', 'proxysite.com', 'kproxy.com', 'croxyproxy.com'],
+        'ads_trackers'     => ['doubleclick.net', 'googlesyndication.com', 'adnxs.com', 'taboola.com', 'outbrain.com'],
+        'cryptomining'     => ['coinhive.com', 'minergate.com', 'cryptoloot.pro'],
+        'ai_tools'         => ['chat.openai.com', 'chatgpt.com', 'claude.ai', 'character.ai'],
+        'adult'            => ['pornhub.com', 'xvideos.com', 'xnxx.com', 'xhamster.com'],
+        'malware'          => ['eicar.org'],
+        'phishing'         => [],
+    ];
+
+    /**
+     * Evaluates how a Web Shield profile treats a given domain or URL.
+     *
+     * @param array<string, mixed> $profile
+     *
+     * @return array{domain: string, verdict: string, category: string, reason: string}
+     */
+    public static function evaluateDomain(array $profile, string $input): array
+    {
+        $raw = strtolower(trim($input));
+        $raw = preg_replace('#^https?://#', '', $raw) ?? $raw;
+        $raw = explode('/', $raw, 2)[0];
+        $raw = explode(':', $raw, 2)[0];
+        $dom = ltrim($raw, '*.');
+
+        if ($dom === '' || ! preg_match('/^[a-z0-9][a-z0-9.-]{1,250}\.[a-z]{2,}$/', $dom)) {
+            return ['domain' => $dom, 'verdict' => 'invalid', 'category' => 'none', 'reason' => 'Enter a valid domain name (e.g. facebook.com).'];
+        }
+
+        $matches = static function (string $host, string $rule): bool {
+            return $host === $rule || str_ends_with($host, '.' . $rule);
+        };
+
+        foreach (self::parseDomains((string) ($profile['custom_allow_domains'] ?? '')) as $allow) {
+            if ($matches($dom, $allow)) {
+                return ['domain' => $dom, 'verdict' => 'allow', 'category' => 'whitelist', 'reason' => "Matched Custom Whitelist override ({$allow})"];
+            }
+        }
+
+        foreach (self::parseDomains((string) ($profile['custom_block_domains'] ?? '')) as $blk) {
+            if ($matches($dom, $blk)) {
+                return ['domain' => $dom, 'verdict' => 'block', 'category' => 'blacklist', 'reason' => "Matched Custom Blacklist override ({$blk})"];
+            }
+        }
+
+        if (! empty($profile['enforce_safesearch']) && in_array($dom, ['www.google.com', 'google.com', 'www.bing.com', 'bing.com'], true)) {
+            return ['domain' => $dom, 'verdict' => 'redirect', 'category' => 'safesearch', 'reason' => 'SafeSearch CNAME enforced (forcesafesearch.google.com / strict.bing.com)'];
+        }
+
+        if (! empty($profile['youtube_restricted']) && in_array($dom, ['www.youtube.com', 'youtube.com', 'm.youtube.com'], true)) {
+            return ['domain' => $dom, 'verdict' => 'redirect', 'category' => 'youtube_safe', 'reason' => 'YouTube Restricted Mode CNAME enforced (restrict.youtube.com)'];
+        }
+
+        if (! empty($profile['block_doh_dot'])) {
+            foreach (['use-application-dns.net', 'dns.google', 'cloudflare-dns.com', 'dns.quad9.net', 'doh.opendns.com', 'dns.nextdns.io'] as $doh) {
+                if ($matches($dom, $doh)) {
+                    return ['domain' => $dom, 'verdict' => 'block', 'category' => 'anti_doh', 'reason' => 'Blocked by Anti-DoH/DoT Bypass Guardrail (always_nxdomain)'];
+                }
+            }
+        }
+
+        $cats = is_array($profile['categories'] ?? null)
+            ? $profile['categories']
+            : self::decodeCategories((string) ($profile['categories_json'] ?? ''));
+
+        foreach (self::BUILTIN_DOMAINS as $catKey => $domains) {
+            foreach ($domains as $d) {
+                if ($matches($dom, $d)) {
+                    $act = (string) ($cats[$catKey] ?? 'allow');
+
+                    return [
+                        'domain'   => $dom,
+                        'verdict'  => $act,
+                        'category' => $catKey,
+                        'reason'   => sprintf('Matched category "%s" → %s', str_replace('_', ' ', $catKey), strtoupper($act)),
+                    ];
+                }
+            }
+        }
+
+        return ['domain' => $dom, 'verdict' => 'allow', 'category' => 'uncategorized', 'reason' => 'No block rule matched — allowed by default'];
+    }
 }
