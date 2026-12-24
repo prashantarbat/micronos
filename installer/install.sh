@@ -880,7 +880,7 @@ mkdir -p "$TARGET_MNT/mnt/micron-slot-b"
 
 echo -e "\nExtracting live root filesystem to Slot A..."
 echo -e "${CYAN}Showing overall transfer percentage progress:${NC}"
-rsync -aAX --info=progress2 --no-inc-recursive \
+rsync -aAXW --no-compress --info=progress2 --no-inc-recursive \
     --exclude={"/dev/*","/proc/*","/sys/*","/tmp/*","/run/*","/mnt/*","/media/*","/lost+found"} \
     / "$TARGET_MNT/"
 echo -e "${GREEN}Overall transfer complete: 100%${NC}"
@@ -891,7 +891,7 @@ mkdir -p "$TARGET_MNT_B"
 mount "$P_ROOT_B" "$TARGET_MNT_B"
 
 echo -e "${CYAN}Cloning local baseline to Slot B (high-speed local sync):${NC}"
-rsync -aAX --info=progress2 --no-inc-recursive \
+rsync -aAXW --no-compress --info=progress2 --no-inc-recursive \
     --exclude={"/boot/efi/*","/var/lib/micron/*","/mnt/*","/lost+found"} \
     "$TARGET_MNT/" "$TARGET_MNT_B/"
 

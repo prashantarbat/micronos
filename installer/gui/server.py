@@ -469,6 +469,7 @@ class InstallJobManager:
         self.phase = "idle"
         self.percent = 0
         self.logs: list[str] = []
+        self._last_rsync_emit = 0.0
         self.subscribers: list[queue.Queue[dict[str, Any]]] = []
 
     def subscribe(self) -> queue.Queue[dict[str, Any]]:
@@ -515,17 +516,33 @@ class InstallJobManager:
         clean = re.sub(r"\x1b\[[0-9;]*[a-zA-Z]", "", line).rstrip()
         if not clean:
             return
+        is_rsync_progress = ("xfr#" in clean or "to-chk=" in clean or "ir-chk=" in clean) and "%" in clean
+        now = time.monotonic()
         with self.lock:
             self.phase, self.percent = parse_progress_line(clean, self.phase, self.percent)
-            self.logs.append(clean)
-            if len(self.logs) > 2000:
-                self.logs = self.logs[-1500:]
-            evt = {
-                "type": "progress",
-                "phase": self.phase,
-                "percent": self.percent,
-                "line": clean,
-            }
+            if is_rsync_progress:
+                # Throttle high-frequency rsync --info=progress2 ticks to ~2.5/sec so the browser never lags
+                if now - self._last_rsync_emit < 0.4:
+                    return
+                self._last_rsync_emit = now
+                evt = {
+                    "type": "progress",
+                    "phase": self.phase,
+                    "percent": self.percent,
+                    "status_line": clean,
+                    "ephemeral": True,
+                }
+            else:
+                self.logs.append(clean)
+                if len(self.logs) > 400:
+                    self.logs = self.logs[-300:]
+                evt = {
+                    "type": "progress",
+                    "phase": self.phase,
+                    "percent": self.percent,
+                    "line": clean,
+                    "ephemeral": False,
+                }
         self._emit(evt)
 
     def _run_worker(self, payload: dict[str, Any]) -> None:

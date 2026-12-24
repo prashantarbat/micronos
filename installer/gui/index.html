@@ -457,6 +457,7 @@ label.field-label{display:block;font-size:.77rem;font-weight:600;color:var(--tex
             </div>
           </div>
           <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+          <div id="instTransferLine" class="hint" style="font-family:var(--mono);margin-top:6px;min-height:18px;color:var(--cyan)">Preparing installation...</div>
           <div class="milestones" id="milestones">
             <div class="ms-item" data-ms="partition">1. Hybrid GPT Partitioning</div>
             <div class="ms-item" data-ms="format">2. Formatting Filesystems</div>
@@ -982,7 +983,17 @@ function connectEvents() {
       document.getElementById('instPct').textContent = evt.percent + '%';
     }
     if (evt.phase) updateMilestones(evt.phase);
+    if (evt.status_line) {
+      document.getElementById('instTransferLine').textContent = evt.status_line;
+      const spd = evt.status_line.match(/([0-9.]+\s*[KMG]B\/s)/i);
+      if (spd) {
+        const spEl = document.getElementById('instSpeed');
+        spEl.textContent = spd[1];
+        spEl.classList.remove('hidden');
+      }
+    }
     if (evt.line) {
+      document.getElementById('instTransferLine').textContent = evt.line;
       logBox.textContent += evt.line + '\n';
       logBox.scrollTop = logBox.scrollHeight;
       const spd = evt.line.match(/([0-9.]+\s*[KMG]B\/s)/i);
