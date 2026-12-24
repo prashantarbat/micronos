@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Optional version override (e.g. 1.0.0). Leave empty to use VERSION file."
+        description: "Optional version override (e.g. 1.0.0 or 1.0.0-rc.2 — do not include -amd64.hybrid). Leave empty to use VERSION file."
         required: false
         default: ""
   push:
@@ -28,33 +28,35 @@ jobs:
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
           df -h
 
-      - name: Install live-build and ISO toolchain
+      - name: Build Micron OS ISO inside native Debian 13 (Trixie) container
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            live-build debootstrap debian-archive-keyring squashfs-tools xorriso \
-            isolinux syslinux-common grub-pc-bin grub-efi-amd64-bin mtools dosfstools \
-            zstd rsync unzip composer php-cli php-intl php-mbstring php-sqlite3 php-curl php-xml php-zip
-          if [ ! -e /usr/share/debootstrap/scripts/trixie ]; then
-            sudo ln -sf sid /usr/share/debootstrap/scripts/trixie
-          fi
-
-      - name: Install Composer dependencies (vendor/)
-        run: composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
-
-      - name: Prepare output directory and build ISO
-        run: |
-          mkdir -p "${RUNNER_TEMP}/iso-out"
+          mkdir -p "${RUNNER_TEMP}/iso-out" "${RUNNER_TEMP}/micronos-builder"
           VERSION_ARG="--no-bump"
           if [ -n "${{ github.event.inputs.version }}" ]; then
             VERSION_ARG="--version ${{ github.event.inputs.version }}"
           elif [[ "${GITHUB_REF_TYPE}" == "tag" && "${GITHUB_REF_NAME}" == v* ]]; then
             VERSION_ARG="--version ${GITHUB_REF_NAME#v}"
           fi
-          sudo MICRONOS_REPO_DIR="${GITHUB_WORKSPACE}" \
-               MICRONOS_OUTPUT_DIR="${RUNNER_TEMP}/iso-out" \
-               MICRONOS_BUILD_DIR="${RUNNER_TEMP}/micronos-builder" \
-               bash packaging/rebuild_iso.sh ${VERSION_ARG}
+
+          docker run --rm --privileged \
+            -v "${GITHUB_WORKSPACE}:/src" \
+            -v "${RUNNER_TEMP}/iso-out:/out" \
+            -v "${RUNNER_TEMP}/micronos-builder:/build" \
+            -e DEBIAN_FRONTEND=noninteractive \
+            -e MICRONOS_REPO_DIR=/src \
+            -e MICRONOS_OUTPUT_DIR=/out \
+            -e MICRONOS_BUILD_DIR=/build \
+            -w /src \
+            debian:trixie bash -euxc "
+              apt-get update
+              apt-get install -y --no-install-recommends \
+                live-build debootstrap debian-archive-keyring squashfs-tools xorriso \
+                isolinux syslinux-common grub-pc-bin grub-efi-amd64-bin mtools dosfstools \
+                zstd rsync unzip curl ca-certificates git \
+                composer php-cli php-intl php-mbstring php-sqlite3 php-curl php-xml php-zip
+              composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+              bash packaging/rebuild_iso.sh ${VERSION_ARG}
+            "
           ls -lhR "${RUNNER_TEMP}/iso-out"
 
       - name: Upload ISO and Checksums Artifact
