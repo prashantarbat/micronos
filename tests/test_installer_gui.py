@@ -31,6 +31,11 @@ class InstallerGuiTest(unittest.TestCase):
         self.assertIn("/api/install", html)
         self.assertIn("/api/events", html)
         self.assertIn("/api/fallback-cli", html)
+        self.assertIn("/api/nic/identify", html)
+        self.assertIn("/api/kickstart-export", html)
+        self.assertIn("Blink LED", html)
+        self.assertIn("Generate Strong Password", html)
+        self.assertIn("Download Kickstart", html)
         self.assertNotIn("https://cdn.", html)
 
     def test_discover_system_info_dry_run_shape(self) -> None:

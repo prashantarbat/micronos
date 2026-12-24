@@ -156,6 +156,7 @@ label.field-label{display:block;font-size:.77rem;font-weight:600;color:var(--tex
       <div style="display:flex;gap:8px;align-items:center">
         <span class="pill pill-muted" id="fwPill">Firmware: —</span>
         <span class="pill pill-green" id="netPill">NICs: —</span>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnRescan" onclick="rescanHardware()" title="Re-scan connected disks and network cables">&#8635; Re-scan</button>
         <button type="button" class="btn btn-ghost btn-sm" id="btnCliFallback" onclick="fallbackToCli()" title="Exit graphical wizard and switch to the interactive text/CLI installer">Switch to CLI Installer</button>
       </div>
     </header>
@@ -301,8 +302,14 @@ label.field-label{display:block;font-size:.77rem;font-weight:600;color:var(--tex
 
       <!-- STEP 6: Ministrator Credentials -->
       <section id="panel-6" class="hidden">
-        <div class="card" style="max-width:640px">
-          <h2>Ministrator Credentials</h2>
+        <div class="card" style="max-width:660px">
+          <div class="card-head">
+            <h2>Ministrator Credentials</h2>
+            <div style="display:flex;gap:8px">
+              <button type="button" class="btn btn-ghost btn-sm" id="btnTogglePw" onclick="togglePwVisibility()">Show</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="generateStrongPassword()">&#9889; Generate Strong Password</button>
+            </div>
+          </div>
           <p class="hint" style="margin-top:0;margin-bottom:16px">Sets the unified password for the Web Management Console (<code>Ministrator</code>), Console/SSH login (<code>ministrator</code>), and system <code>root</code>.</p>
           <div style="margin-bottom:14px">
             <label class="field-label" for="adminPw">Ministrator Password</label>
@@ -352,6 +359,13 @@ label.field-label{display:block;font-size:.77rem;font-weight:600;color:var(--tex
             <table class="summary-table" id="revCreds"></table>
           </div>
         </div>
+        <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:13px 18px">
+          <div>
+            <strong>Deploying multiple appliances?</strong>
+            <div class="hint" style="margin:2px 0 0">Export these settings as a reusable <code>micron-kickstart.cfg</code> file (password omitted for safety) for zero-touch USB/PXE installs.</div>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="exportKickstart()">&#8681; Download Kickstart (.cfg)</button>
+        </div>
         <div class="card" style="border-color:rgba(239,68,68,.45);background:rgba(239,68,68,.08)">
           <label class="check-row" style="margin-top:0;background:transparent;border:none;padding:4px 0">
             <input type="checkbox" id="confirmErase">
@@ -365,7 +379,11 @@ label.field-label{display:block;font-size:.77rem;font-weight:600;color:var(--tex
         <div class="card">
           <div class="card-head">
             <h2 id="instHeading">Installing Micron OS...</h2>
-            <span class="pill pill-cyan" id="instPct">0%</span>
+            <div style="display:flex;gap:8px;align-items:center">
+              <span class="pill pill-muted" id="instTimer">00:00</span>
+              <span class="pill pill-muted hidden" id="instSpeed"></span>
+              <span class="pill pill-cyan" id="instPct">0%</span>
+            </div>
           </div>
           <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
           <div class="milestones" id="milestones">
@@ -376,7 +394,18 @@ label.field-label{display:block;font-size:.77rem;font-weight:600;color:var(--tex
             <div class="ms-item" data-ms="bootloader">5. UEFI &amp; BIOS Bootloader</div>
             <div class="ms-item" data-ms="services">6. Hardening Services</div>
           </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+            <span class="hint" style="margin:0">Live Installer Output</span>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="downloadLog()">&#8681; Download Log</button>
+          </div>
           <div class="log-box" id="logBox">Waiting for installer stream...</div>
+          <div id="postInstallCard" class="card hidden" style="margin-top:14px;margin-bottom:0;background:rgba(16,185,129,.08);border-color:rgba(16,185,129,.4)">
+            <div class="card-head" style="margin-bottom:8px">
+              <h2 style="color:var(--emerald)">Ready for First Boot</h2>
+              <span class="pill pill-green">SLOT A ACTIVE · SLOT B READY</span>
+            </div>
+            <table class="summary-table" id="postInstallTable"></table>
+          </div>
           <div id="doneActions" class="hidden" style="margin-top:16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
             <div style="font-size:.82rem;color:var(--emerald)"><strong>Installation complete!</strong> Leave the USB drive attached until the screen turns off, then remove it before POST.</div>
             <div style="display:flex;gap:10px">
@@ -526,7 +555,7 @@ async function boot() {
   ).join('');
 
   document.getElementById('nicGrid').innerHTML = sysData.interfaces.map(n =>
-    '<div class="nic-card"><div><span class="led ' + (n.carrier === 'up' ? 'led-up' : 'led-down') + '"></span><strong>' + escHtml(n.name) + '</strong> <span class="hint" style="margin-left:5px">' + escHtml(n.driver) + '</span><div class="hint" style="font-family:var(--mono)">' + escHtml(n.mac) + '</div></div><span class="pill ' + (n.carrier === 'up' ? 'pill-green' : 'pill-muted') + '">' + escHtml(n.carrier === 'up' ? n.speed : 'NO LINK') + '</span></div>'
+    '<div class="nic-card"><div><span class="led ' + (n.carrier === 'up' ? 'led-up' : 'led-down') + '"></span><strong>' + escHtml(n.name) + '</strong> <span class="hint" style="margin-left:5px">' + escHtml(n.driver) + '</span><div class="hint" style="font-family:var(--mono)">' + escHtml(n.mac) + '</div></div><div style="display:flex;gap:6px;align-items:center"><span class="pill ' + (n.carrier === 'up' ? 'pill-green' : 'pill-muted') + '">' + escHtml(n.carrier === 'up' ? n.speed : 'NO LINK') + '</span><button type="button" class="btn btn-ghost btn-sm" id="blink_' + escHtml(n.name) + '" onclick="identifyNic(\'' + escHtml(n.name) + '\')" title="Blink physical port LED for 5 seconds">Blink LED</button></div></div>'
   ).join('') || '<div class="hint">No physical network interfaces detected.</div>';
 
   if (sysData.interfaces.length < netRows.length) {
@@ -542,13 +571,16 @@ async function boot() {
 
 function renderDisks() {
   const wrap = document.getElementById('diskList');
-  wrap.innerHTML = sysData.disks.map(d =>
-    '<div class="disk-card ' + (d.path === selectedDisk ? 'selected' : '') + '" onclick="pickDisk(\'' + escHtml(d.path) + '\')">' +
+  wrap.innerHTML = sysData.disks.map(d => {
+    const smartPill = d.smart === 'PASSED'
+      ? ' <span class="pill pill-green">SMART OK</span>'
+      : (d.smart === 'FAILED' ? ' <span class="pill pill-red">SMART FAIL</span>' : '');
+    return '<div class="disk-card ' + (d.path === selectedDisk ? 'selected' : '') + '" onclick="pickDisk(\'' + escHtml(d.path) + '\')">' +
     '<div><div style="font-weight:800;font-family:var(--mono);font-size:1rem">' + escHtml(d.path) + ' <span class="pill pill-cyan" style="margin-left:6px">' + escHtml(d.type) + '</span>' +
-    (d.has_data ? ' <span class="pill pill-amber">EXISTING DATA</span>' : ' <span class="pill pill-green">CLEAN</span>') + '</div>' +
-    '<div class="hint">' + escHtml(d.model) + '</div></div>' +
-    '<div style="text-align:right"><div style="font-size:1.15rem;font-weight:800;font-family:var(--mono)">' + escHtml(d.size) + '</div><div class="hint">' + d.mib.toLocaleString() + ' MiB</div></div></div>'
-  ).join('') || '<div class="alert-err">No writable disks found. Attach a disk and reload.</div>';
+    (d.has_data ? ' <span class="pill pill-amber">EXISTING DATA</span>' : ' <span class="pill pill-green">CLEAN</span>') + smartPill + '</div>' +
+    '<div class="hint">' + escHtml(d.model) + (d.serial ? ' · S/N ' + escHtml(d.serial) : '') + '</div></div>' +
+    '<div style="text-align:right"><div style="font-size:1.15rem;font-weight:800;font-family:var(--mono)">' + escHtml(d.size) + '</div><div class="hint">' + d.mib.toLocaleString() + ' MiB</div></div></div>';
+  }).join('') || '<div class="alert-err">No writable disks found. Attach a disk and reload.</div>';
   renderPartitionBar();
 }
 function pickDisk(path) { selectedDisk = path; renderDisks(); }
@@ -750,9 +782,126 @@ function updateMilestones(phase) {
   });
 }
 
+let instTimerHandle = null;
+let instStartMs = 0;
+
+async function rescanHardware() {
+  const btn = document.getElementById('btnRescan');
+  btn.disabled = true;
+  btn.textContent = 'Scanning...';
+  try {
+    await boot();
+    showInfo('Hardware re-scanned: ' + sysData.disks.length + ' disk(s) and ' + sysData.interfaces.length + ' NIC(s) detected.');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '&#8635; Re-scan';
+  }
+}
+
+async function identifyNic(iface) {
+  const btn = document.getElementById('blink_' + iface);
+  if (btn) { btn.disabled = true; btn.textContent = 'Blinking 5s...'; }
+  try {
+    await fetch('/api/nic/identify', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({interface: iface})
+    });
+  } finally {
+    setTimeout(() => {
+      if (btn) { btn.disabled = false; btn.textContent = 'Blink LED'; }
+    }, 5000);
+  }
+}
+
+function togglePwVisibility() {
+  const p1 = document.getElementById('adminPw');
+  const p2 = document.getElementById('adminPw2');
+  const btn = document.getElementById('btnTogglePw');
+  const showing = p1.type === 'text';
+  p1.type = showing ? 'password' : 'text';
+  p2.type = showing ? 'password' : 'text';
+  btn.textContent = showing ? 'Show' : 'Hide';
+}
+
+function generateStrongPassword() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*-_';
+  const arr = new Uint32Array(16);
+  crypto.getRandomValues(arr);
+  let pw = '';
+  for (let i = 0; i < arr.length; i++) pw += chars[arr[i] % chars.length];
+  document.getElementById('adminPw').value = pw;
+  document.getElementById('adminPw2').value = pw;
+  document.getElementById('adminPw').type = 'text';
+  document.getElementById('adminPw2').type = 'text';
+  document.getElementById('btnTogglePw').textContent = 'Hide';
+  updatePwMeter();
+}
+
+async function exportKickstart() {
+  const payload = {
+    hostname: document.getElementById('hostname').value.trim() || 'micron-os',
+    keymap: document.getElementById('keymap').value,
+    timezone: document.getElementById('timezone').value,
+    network_interfaces: netRows.filter(r => r.device),
+    target_disk: selectedDisk || 'auto',
+    slot_size: document.getElementById('slotSize').value,
+    include_password: false
+  };
+  const res = await fetch('/api/kickstart-export', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  if (!data.ok) return;
+  const blob = new Blob([data.content], {type: 'text/plain'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = data.filename || 'micron-kickstart.cfg';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  showInfo('Downloaded micron-kickstart.cfg (set ADMIN_PW inside before unattended deployment).');
+}
+
+function downloadLog() {
+  const txt = document.getElementById('logBox').textContent || '';
+  const blob = new Blob([txt], {type: 'text/plain'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'micronos-install.log';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function startInstTimer() {
+  instStartMs = Date.now();
+  if (instTimerHandle) clearInterval(instTimerHandle);
+  instTimerHandle = setInterval(() => {
+    const sec = Math.floor((Date.now() - instStartMs) / 1000);
+    const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+    const ss = String(sec % 60).padStart(2, '0');
+    document.getElementById('instTimer').textContent = mm + ':' + ss;
+  }, 1000);
+}
+
+function renderPostInstallCard() {
+  const lan = netRows.find(r => r.role === 'LAN' && r.device && r.mode === 'static' && r.ip);
+  const ip = lan ? lan.ip : '10.10.10.10';
+  const host = document.getElementById('hostname').value.trim() || 'micron-os';
+  document.getElementById('postInstallTable').innerHTML = [
+    ['Appliance Hostname', host],
+    ['Web Management Console', 'http://' + ip + '/ (login: Ministrator)'],
+    ['Console & SSH Access', 'ssh ministrator@' + ip + ' (sudo enabled)'],
+    ['Boot Layout', 'Slot A (Primary Active) · Slot B (Healthy Failover)']
+  ].map(([k, v]) => '<tr><td>' + escHtml(k) + '</td><td>' + escHtml(v) + '</td></tr>').join('');
+  document.getElementById('postInstallCard').classList.remove('hidden');
+}
+
 function connectEvents() {
   const logBox = document.getElementById('logBox');
   logBox.textContent = '';
+  startInstTimer();
   if (sse) sse.close();
   sse = new EventSource('/api/events');
   sse.onmessage = (e) => {
@@ -765,6 +914,12 @@ function connectEvents() {
     if (evt.line) {
       logBox.textContent += evt.line + '\n';
       logBox.scrollTop = logBox.scrollHeight;
+      const spd = evt.line.match(/([0-9.]+\s*[KMG]B\/s)/i);
+      if (spd) {
+        const spEl = document.getElementById('instSpeed');
+        spEl.textContent = spd[1];
+        spEl.classList.remove('hidden');
+      }
     }
     if (evt.type === 'state' && Array.isArray(evt.logs)) {
       logBox.textContent = evt.logs.join('\n') + (evt.logs.length ? '\n' : '');
@@ -772,9 +927,11 @@ function connectEvents() {
     }
     if (evt.type === 'complete') {
       sse.close();
+      if (instTimerHandle) clearInterval(instTimerHandle);
       if (evt.exit_code === 0) {
         document.getElementById('instHeading').textContent = 'Micron OS Installed Successfully!';
         document.getElementById('instPct').className = 'pill pill-green';
+        renderPostInstallCard();
         document.getElementById('doneActions').classList.remove('hidden');
       } else {
         document.getElementById('instHeading').textContent = 'Installation Failed (Exit Code ' + evt.exit_code + ')';

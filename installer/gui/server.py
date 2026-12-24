@@ -264,6 +264,8 @@ def discover_disks(dry_run: bool = False) -> list[dict[str, Any]]:
                 "size": "128G",
                 "mib": 131072,
                 "model": "Micron 2450 NVMe SSD (Preview)",
+                "serial": "MN2450-001A9F",
+                "smart": "PASSED",
                 "type": "NVMe SSD",
                 "has_data": False,
             },
@@ -273,6 +275,8 @@ def discover_disks(dry_run: bool = False) -> list[dict[str, Any]]:
                 "size": "64G",
                 "mib": 65536,
                 "model": "QEMU HARDDISK (Preview)",
+                "serial": "QM00001",
+                "smart": "N/A",
                 "type": "Virtual Disk",
                 "has_data": True,
             },
@@ -296,7 +300,7 @@ def discover_disks(dry_run: bool = False) -> list[dict[str, Any]]:
     disks: list[dict[str, Any]] = []
     try:
         raw = subprocess.check_output(
-            ["lsblk", "-J", "-b", "-d", "-o", "NAME,SIZE,TYPE,MODEL,TRAN,ROTA,RM,RO"],
+            ["lsblk", "-J", "-b", "-d", "-o", "NAME,SIZE,TYPE,MODEL,SERIAL,TRAN,ROTA,RM,RO"],
             stderr=subprocess.DEVNULL,
             text=True,
         )
@@ -313,6 +317,7 @@ def discover_disks(dry_run: bool = False) -> list[dict[str, Any]]:
             size_gb = round(size_bytes / (1024 ** 3), 1)
             size_str = f"{size_gb:g} GB" if size_gb >= 1 else f"{mib} MiB"
             model = str(dev.get("model") or "").strip() or "Storage Drive"
+            serial = str(dev.get("serial") or "").strip()
             tran = str(dev.get("tran") or "").lower()
             rota = dev.get("rota") in (True, 1, "1")
             rm = dev.get("rm") in (True, 1, "1")
@@ -337,12 +342,31 @@ def discover_disks(dry_run: bool = False) -> list[dict[str, Any]]:
             except Exception:
                 pass
 
+            smart_state = "N/A"
+            try:
+                sm = subprocess.run(
+                    ["smartctl", "-H", f"/dev/{name}"],
+                    capture_output=True,
+                    text=True,
+                    timeout=2,
+                    check=False,
+                )
+                out_sm = (sm.stdout or "") + (sm.stderr or "")
+                if re.search(r"PASSED|OK", out_sm, re.I):
+                    smart_state = "PASSED"
+                elif re.search(r"FAILED", out_sm, re.I):
+                    smart_state = "FAILED"
+            except Exception:
+                pass
+
             disks.append({
                 "name": name,
                 "path": f"/dev/{name}",
                 "size": size_str,
                 "mib": mib,
                 "model": model,
+                "serial": serial,
+                "smart": smart_state,
                 "type": dtype,
                 "has_data": has_data,
             })
@@ -647,6 +671,27 @@ def make_handler(manager: InstallJobManager, dry_run: bool = False) -> type[Base
                     self._send_json(HTTPStatus.CONFLICT, {"ok": False, "errors": [msg]})
                     return
                 self._send_json(HTTPStatus.ACCEPTED, {"ok": True, "message": "Installation started."})
+                return
+
+            if parsed.path == "/api/nic/identify":
+                iface = str(payload.get("interface") or "").strip()
+                known = {i["name"] for i in discover_interfaces(dry_run=dry_run)}
+                if not iface or iface not in known:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Unknown network interface."})
+                    return
+                if not dry_run and platform.system() == "Linux":
+                    def _blink(dev: str) -> None:
+                        subprocess.run(["ethtool", "-p", dev, "5"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+                    threading.Thread(target=_blink, args=(iface,), daemon=True).start()
+                self._send_json(HTTPStatus.OK, {"ok": True, "interface": iface, "seconds": 5})
+                return
+
+            if parsed.path == "/api/kickstart-export":
+                safe_payload = dict(payload)
+                if not payload.get("include_password"):
+                    safe_payload["admin_password"] = ""
+                ks_text = build_kickstart_content(safe_payload)
+                self._send_json(HTTPStatus.OK, {"ok": True, "filename": "micron-kickstart.cfg", "content": ks_text})
                 return
 
             if parsed.path == "/api/fallback-cli":
