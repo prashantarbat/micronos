@@ -4033,7 +4033,7 @@ class RpcHandler(NetworkMixin, OpsMixin, ToolkitMixin):
         if os.path.isfile(active_file):
             try:
                 with open(active_file, encoding="utf-8") as fh:
-                    meta = json.load(fh)
+                    meta = strict_json_loads(fh.read())
             except Exception:
                 meta = {}
         return {
