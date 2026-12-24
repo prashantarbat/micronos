@@ -51,18 +51,45 @@ Boot from the USB drive or virtual DVD. Both **UEFI (GRUB)** and **Legacy BIOS (
 7. **Recovery: Live Appliance Console & Diagnostics** — boots the live console menu without touching disks.
 8. **Recovery: Root Emergency Maintenance Shell (Bash)** — drops directly to a root maintenance shell (`micron.shell=1`).
 
+![Micron OS 8-Entry UEFI/BIOS Boot Menu](images/install/00-boot-menu-hyperv.png)
+
 ### Graphical GUI Installer (8 Steps)
 
 You can switch to the CLI installer at any time using the **Switch to CLI Installer** button in the top bar:
 
 1. **Welcome & Hardware Pre-Flight** — displays detected CPU, RAM, UEFI/BIOS firmware, physical NICs, and writable storage drives with pass/warn readiness checks.
+
+   ![Step 1 — Welcome & Hardware Pre-Flight](images/install/01-welcome-hardware.png)
+
 2. **Licence Agreement (`EULA.txt`)** — review and accept the Micron OS Licence Agreement before any disk is touched.
+
+   ![Step 2 — Licence Agreement](images/install/02-eula-licence.png)
+
 3. **System & Region** — set the appliance hostname, keyboard layout, and timezone (default `Asia/Kolkata`, plus UTC and global regions).
-4. **Network Interfaces (Optional)** — assign **WAN**, **LAN**, and additional **OPT / DMZ / MGMT** interfaces up to the number of detected physical NICs, each with **DHCP** or **Static IPv4 + CIDR prefix (`/8`–`/32`)** and optional gateway. Leave devices unassigned to configure from the console after first boot (section 5).
-5. **Storage & A/B Dual-Slot Layout** — select the target disk (with existing-data warnings), choose the Root Slot A/B size (`8G`–`20G`, recommended `10G`), and inspect the live **6-partition hybrid GPT** bar: 512 MB EFI, 2 MB BIOS boot, 4 GB swap, Slot A, Standby Slot B, and remainder for `/var/lib/micron`. **Everything on the target disk is erased.**
-6. **Ministrator Credentials** — set the unified password (minimum 8 characters; `M1Cr0N` is refused) for the Web UI (`Ministrator`), console/SSH (`ministrator`), and `root`.
-7. **Review & Confirm** — inspect every setting with **Edit** buttons to jump directly back to any step, then confirm erasure before writing to disk.
-8. **Install Appliance** — real-time progress bar, 6-milestone checklist, live installer log stream, and **Reboot Appliance Now** / **Power Off** buttons.
+
+   ![Step 3 — System Identity & Region](images/install/03-system-region.png)
+
+4. **Network Interfaces (Optional)** — assign **WAN**, **LAN**, and additional **OPT / DMZ / MGMT** interfaces up to the number of detected physical NICs, each with **DHCP** or **Static IPv4 + CIDR prefix (`/8`–`/32`)**, optional gateway, and **Blink LED** physical port identification. Leave devices unassigned to configure from the console after first boot (section 5).
+
+   ![Step 4 — Network Interfaces with CIDR & Blink LED](images/install/04-network-interfaces.png)
+
+5. **Storage & A/B Dual-Slot Layout** — select the target disk (with SMART health & existing-data warnings), choose the Root Slot A/B size (`8G`–`20G`, recommended `10G`), and inspect the live **6-partition hybrid GPT** bar: 512 MB EFI, 2 MB BIOS boot, 4 GB swap, Slot A, Standby Slot B, and remainder for `/var/lib/micron`. **Everything on the target disk is erased.**
+
+   ![Step 5 — Storage & A/B Dual-Slot Layout](images/install/05-storage-ab-slots.png)
+
+6. **Ministrator Credentials** — set the unified password (minimum 8 characters; `M1Cr0N` is refused) for the Web UI (`Ministrator`), console/SSH (`ministrator`), and `root`, or use the built-in **Generate Strong Password** button.
+
+   ![Step 6 — Ministrator Credentials](images/install/06-ministrator-credentials.png)
+
+7. **Review & Confirm** — inspect every setting with **Edit** buttons to jump directly back to any step, optionally click **Download Kickstart (.cfg)** for fleet deployments, then confirm erasure before writing to disk.
+
+   ![Step 7 — Review & Confirm](images/install/07-review-confirm.png)
+
+8. **Install Appliance** — real-time progress bar, transfer throughput, 6-milestone checklist, downloadable live log, and a **Ready for First Boot** card with **Reboot Appliance Now** / **Power Off** buttons.
+
+   ![Step 8 — Live Installation Progress](images/install/08-installing-progress.png)
+
+   ![Step 8 — Installation Complete & Ready for First Boot](images/install/09-install-complete.png)
 
 Remove the installation media as soon as the screen turns off during reboot.
 
