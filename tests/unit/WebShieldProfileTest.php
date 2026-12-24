@@ -18,7 +18,7 @@ final class WebShieldProfileTest extends CIUnitTestCase
     {
         $db = \Config\Database::connect();
         if (! $db->tableExists('webshield_profiles')) {
-            (new \App\Database\Migrations\CreateWebShieldProfilesTable())->up();
+            \Config\Services::migrations()->latest();
         }
 
         $model    = new WebShieldProfileModel();
