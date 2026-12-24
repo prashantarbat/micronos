@@ -1,0 +1,269 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Micron OS 1.0 — Complete Platform Overview &amp; Features</title>
+<link rel="icon" href="images/install/favicon.ico" type="image/x-icon">
+<style>
+:root{
+  --bg:#070c18;--surface:#0f172a;--surface-2:#162036;--surface-3:#1e293b;
+  --border:rgba(148,163,184,.18);--text:#f1f5f9;--text-2:#cbd5e1;--muted:#94a3b8;
+  --cyan:#06b6d4;--emerald:#10b981;--amber:#f59e0b;--purple:#a855f7;
+  --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Ubuntu,"DejaVu Sans",sans-serif;
+  --mono:ui-monospace,"SFMono-Regular",Menlo,Consolas,"DejaVu Sans Mono",monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:radial-gradient(circle at 12% 8%,rgba(6,182,212,.12),transparent 38%),radial-gradient(circle at 90% 80%,rgba(168,85,247,.1),transparent 42%),var(--bg);color:var(--text);font-family:var(--font);font-size:15px;line-height:1.68}
+a{color:var(--cyan);text-decoration:none}
+a:hover{text-decoration:underline}
+
+.layout{max-width:1340px;margin:0 auto;display:grid;grid-template-columns:280px 1fr;gap:32px;padding:28px 24px 64px}
+.toc{position:sticky;top:24px;align-self:start;background:rgba(15,23,42,.9);border:1px solid var(--border);border-radius:16px;padding:20px 18px;max-height:calc(100vh - 48px);overflow-y:auto}
+.brand{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--border)}
+.brand img{height:36px;width:auto;max-width:195px;display:block}
+.brand-sub{font-size:.72rem;color:var(--cyan);font-family:var(--mono)}
+.toc h3{margin:0 0 8px;font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.toc ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}
+.toc li a{display:block;padding:5px 9px;border-radius:8px;font-size:.8rem;color:var(--text-2);transition:background .15s,color .15s}
+.toc li a:hover{background:rgba(6,182,212,.14);color:#fff;text-decoration:none}
+.toc-foot{margin-top:14px;padding-top:12px;border-top:1px solid var(--border);font-size:.72rem;color:var(--muted)}
+
+.doc{min-width:0}
+.hero{background:linear-gradient(135deg,rgba(15,23,42,.96),rgba(22,32,54,.92));border:1px solid rgba(6,182,212,.38);border-radius:18px;padding:30px 32px;margin-bottom:24px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:.72rem;font-weight:700;font-family:var(--mono);background:rgba(6,182,212,.16);color:var(--cyan);border:1px solid rgba(6,182,212,.35)}
+.hero h1{margin:10px 0 8px;font-size:2.1rem;font-weight:800;letter-spacing:-.02em}
+.hero p{margin:0 0 14px;color:var(--text-2);max-width:780px}
+.hero-links{display:flex;gap:10px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:9px;font-size:.84rem;font-weight:700;text-decoration:none!important}
+.btn-primary{background:linear-gradient(135deg,var(--cyan),#0284c7);color:#04121d}
+.btn-ghost{border:1px solid var(--border);color:var(--text-2);background:rgba(15,23,42,.6)}
+.btn-ghost:hover{background:var(--surface-2);color:#fff}
+
+section.card{background:rgba(15,23,42,.82);border:1px solid var(--border);border-radius:16px;padding:24px 28px;margin-bottom:22px}
+h2{margin:0 0 12px;font-size:1.32rem;font-weight:800;letter-spacing:-.01em;padding-bottom:10px;border-bottom:1px solid var(--border);color:#fff}
+p{margin:0 0 12px;color:var(--text-2)}
+ul{margin:0 0 14px;padding-left:22px;color:var(--text-2)}
+li{margin-bottom:7px}
+li strong{color:var(--text)}
+code{font-family:var(--mono);font-size:.84em;background:rgba(148,163,184,.14);color:#e0f2fe;padding:2px 6px;border-radius:5px}
+
+figure{margin:14px 0 6px;background:#080e1c;border:1px solid var(--border);border-radius:12px;padding:10px;text-align:center}
+figure img{max-width:100%;height:auto;border-radius:8px;cursor:zoom-in;display:block;margin:0 auto;box-shadow:0 8px 28px rgba(0,0,0,.45)}
+figcaption{margin-top:8px;font-size:.78rem;color:var(--muted)}
+
+.lightbox{display:none;position:fixed;inset:0;z-index:9999;background:rgba(3,7,18,.92);align-items:center;justify-content:center;padding:24px;cursor:zoom-out}
+.lightbox.open{display:flex}
+.lightbox img{max-width:96vw;max-height:92vh;border-radius:10px;border:1px solid rgba(6,182,212,.45);box-shadow:0 20px 60px rgba(0,0,0,.85)}
+
+@media (max-width: 960px){
+  .layout{grid-template-columns:1fr;padding:16px}
+  .toc{position:static;max-height:none}
+}
+@media print{
+  body{background:#fff;color:#111}
+  .toc,.lightbox{display:none!important}
+  .layout{display:block;max-width:none;padding:0}
+  section.card,.hero{background:#fff;border-color:#cbd5e1;color:#111;page-break-inside:avoid}
+  h1,h2,p,li{color:#111}
+}
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="toc">
+    <div class="brand">
+      <img src="images/install/logo_wh.png" alt="Micron OS">
+      <div class="brand-sub">Platform &amp; Feature Deep-Dive</div>
+    </div>
+    <h3>Chapters</h3>
+    <ul>
+      <li><a href="#intro">01. What is Micron OS?</a></li>
+      <li><a href="#resilience">02. Architecture &amp; A/B Resilience</a></li>
+      <li><a href="#firewall">03. Stateful Firewall &amp; NAT</a></li>
+      <li><a href="#routing">04. Dynamic Routing &amp; SD-WAN</a></li>
+      <li><a href="#vpn">05. VPN Suite (WG / IPsec / OVPN)</a></li>
+      <li><a href="#ztna">06. Clientless ZTNA Gateway</a></li>
+      <li><a href="#webshield">07. Micron Web Shield &amp; Proxy</a></li>
+      <li><a href="#services">08. DHCP, DNS, Captive Portal &amp; QoS</a></li>
+      <li><a href="#ids">09. Suricata IDS &amp; Connectors</a></li>
+      <li><a href="#ha">10. High Availability (VRRP)</a></li>
+      <li><a href="#ops">11. Operations, Prometheus &amp; CLI</a></li>
+      <li><a href="#central">12. Micron Central &amp; Plugins</a></li>
+      <li><a href="#installer">13. Graphical &amp; Kickstart Installer</a></li>
+      <li><a href="#start">14. Get Started</a></li>
+    </ul>
+    <div class="toc-foot">
+      Click any slide to zoom.<br>
+      <a href="install.html">Installation Guide &rarr;</a>
+    </div>
+  </aside>
+
+  <main class="doc">
+    <header class="hero" id="intro">
+      <span class="pill">MICRON OS 1.0 · COMPLETE PLATFORM OVERVIEW</span>
+      <h1>What is Micron OS?</h1>
+      <p>Micron OS is an open-source, Debian 13 (Trixie) enterprise Linux firewall, router, and unified security appliance built to survive hard power cuts and real-world remote deployments — free forever under Apache 2.0.</p>
+      <div class="hero-links">
+        <a class="btn btn-primary" href="https://os.microninfo.com/" target="_blank" rel="noopener">Download at os.microninfo.com</a>
+        <a class="btn btn-ghost" href="install.html">Step-by-Step Install Guide</a>
+        <a class="btn btn-ghost" href="https://github.com/prashantarbat/micronos" target="_blank" rel="noopener">GitHub Repository</a>
+      </div>
+      <figure style="margin-top:20px"><img src="images/overview/01-what-is-micron-os.png" alt="Slide 1 — What is Micron OS?" onclick="openLightbox(this)"><figcaption>Slide 1 — What is Micron OS?</figcaption></figure>
+    </header>
+
+    <section class="card" id="resilience">
+      <h2>02. Core Architecture &amp; Power-Cut Resilience</h2>
+      <ul>
+        <li><strong>A/B Dual Root Slots:</strong> Active Slot A + Standby Slot B on a 6-partition hybrid UEFI/BIOS GPT disk with automatic health-checked GRUB fallback.</li>
+        <li><strong>RAUC OTA &amp; Read-Only OverlayFS:</strong> Supports signed <code>.raucb</code> OTA bundles and read-only SquashFS/OverlayFS root slots (<code>microctl ota</code>, <code>microctl slot</code>).</li>
+        <li><strong>Transactional Commits:</strong> Network and firewall applies run inside a timed transaction that auto-reverts if you lose access.</li>
+        <li><strong>Privilege Separation (<code>micrond</code>):</strong> Unprivileged Web GUI talking to 230+ audited JSON-RPC root daemon handlers.</li>
+      </ul>
+      <figure><img src="images/overview/02-architecture-and-resilience.png" alt="Slide 2 — Architecture &amp; Resilience" onclick="openLightbox(this)"><figcaption>Slide 2 — Built to Survive Hard Power Cuts &amp; Bad Upgrades</figcaption></figure>
+    </section>
+
+    <section class="card" id="firewall">
+      <h2>03. Stateful Firewall, NAT &amp; Live Rule Counters (<code>nftables</code>)</h2>
+      <ul>
+        <li><strong>Object-Based Policies:</strong> Reusable Address Groups, Service Objects, GeoIP countries, FQDN aliases, and time schedules.</li>
+        <li><strong>Live Per-Rule Counters:</strong> Real-time packet and byte counters polled directly from <code>nftables</code> inside the policy table.</li>
+        <li><strong>Full NAT Engine:</strong> Source NAT, Destination NAT, Port Forwarding, 1:1 NAT, Hairpin NAT, and outbound masquerade.</li>
+        <li><strong>Hardened Defaults:</strong> Default-deny WAN inbound, anti-spoofing, stateful <code>conntrack</code> inspection, and live filter logs.</li>
+      </ul>
+      <figure><img src="images/overview/03-stateful-firewall-and-nat.png" alt="Slide 3 — Stateful Firewall &amp; NAT" onclick="openLightbox(this)"><figcaption>Slide 3 — Stateful Firewall, NAT &amp; Live Rule Counters</figcaption></figure>
+    </section>
+
+    <section class="card" id="routing">
+      <h2>04. Dynamic Routing (FRR), Multi-WAN &amp; SD-WAN Probes</h2>
+      <ul>
+        <li><strong>FRRouting Protocol Suite:</strong> Static routes plus BGP, OSPF, OSPFv3, RIP, IS-IS, BFD fast failover, and PIM multicast.</li>
+        <li><strong>Multi-WAN &amp; Failover:</strong> Combine fiber, broadband, and LTE uplinks with active/standby failover or weighted load balancing.</li>
+        <li><strong>SD-WAN SLA Probes:</strong> Continuous ICMP RTT, jitter, and packet-loss probes with policy-based traffic steering.</li>
+        <li><strong>Layer-2 &amp; VLANs:</strong> 802.1Q VLAN tagging, LACP bonds, bridges, and Wi-Fi AP/station support.</li>
+      </ul>
+      <figure><img src="images/overview/04-dynamic-routing-and-sdwan.png" alt="Slide 4 — Dynamic Routing &amp; SD-WAN" onclick="openLightbox(this)"><figcaption>Slide 4 — Dynamic Routing, Multi-WAN &amp; SD-WAN Probes</figcaption></figure>
+    </section>
+
+    <section class="card" id="vpn">
+      <h2>05. VPN Suite: WireGuard, IPsec (strongSwan) &amp; OpenVPN</h2>
+      <ul>
+        <li><strong>Kernel WireGuard:</strong> ChaCha20-Poly1305 gigabit tunnels with one-click keygen, client configs, and mobile QR codes.</li>
+        <li><strong>IPsec IKEv2 (strongSwan):</strong> Interoperable site-to-site tunnels for Cisco, FortiGate, AWS, and Azure.</li>
+        <li><strong>OpenVPN Road Warrior:</strong> TLS multi-client SSL VPN with integrated PKI CA and downloadable <code>.ovpn</code> profiles.</li>
+        <li><strong>Unified VPN Telemetry:</strong> Live handshakes and RX/TX counters surfaced right on the Dashboard.</li>
+      </ul>
+      <figure><img src="images/overview/05-vpn-suite.png" alt="Slide 5 — VPN Suite" onclick="openLightbox(this)"><figcaption>Slide 5 — WireGuard, IPsec &amp; OpenVPN</figcaption></figure>
+    </section>
+
+    <section class="card" id="ztna">
+      <h2>06. Clientless Zero-Trust Gateway (ZTNA)</h2>
+      <ul>
+        <li><strong>Zero Client Software:</strong> Launch internal Windows RDP, Linux SSH, VNC, and intranet web apps directly in the browser on port 443.</li>
+        <li><strong>Dedicated ZTNA Portal:</strong> Isolated sign-in portal with per-user TOTP 2FA and session audit logs.</li>
+        <li><strong>Automated Let's Encrypt:</strong> Built-in ACME HTTP-01 certificate issuance and auto-renewal.</li>
+        <li><strong>Firewall-Enforced:</strong> Gated per user, group, and policy without exposing raw RDP/SSH to the Internet.</li>
+      </ul>
+      <figure><img src="images/overview/06-clientless-ztna-gateway.png" alt="Slide 6 — Clientless ZTNA Gateway" onclick="openLightbox(this)"><figcaption>Slide 6 — Clientless ZTNA Gateway</figcaption></figure>
+    </section>
+
+    <section class="card" id="webshield">
+      <h2>07. Micron Web Shield (Zero-Cert) &amp; Squid Deep Inspection</h2>
+      <ul>
+        <li><strong>FortiGate-Style Zero-Cert Profiles:</strong> Turnkey profiles (<em>Strict Corporate</em>, <em>Guest Wi-Fi</em>, <em>School / Child-Safe</em>, <em>Monitor Only</em>, + custom) enforcing 12 categories via Unbound RPZ with zero client CA certs.</li>
+        <li><strong>1-Click Guardrails:</strong> Google/Bing SafeSearch, YouTube Restricted Mode, Anti-DoH/DoT (<code>TCP/853</code>), and QUIC (<code>UDP/443</code>) blocking.</li>
+        <li><strong>Live Domain Policy Tester:</strong> Instant Allow/Monitor/Block verdicts with 1-click whitelist/blacklist overrides.</li>
+        <li><strong>Squid + C-ICAP + ClamAV:</strong> Full Squid proxy, WPAD/PAC auto-discovery, SSL-Bump, and inline ClamAV antivirus scanning.</li>
+      </ul>
+      <figure><img src="images/overview/07-micron-web-shield-and-proxy.png" alt="Slide 7 — Micron Web Shield &amp; Proxy" onclick="openLightbox(this)"><figcaption>Slide 7 — Micron Web Shield &amp; Squid Deep Inspection</figcaption></figure>
+    </section>
+
+    <section class="card" id="services">
+      <h2>08. Core Network Services &amp; Captive Portal</h2>
+      <ul>
+        <li><strong>Kea DHCP &amp; Unbound DNSSEC:</strong> DHCPv4/v6 subnets, static leases, relays, DNSSEC validation, and DNSBL ad-blocking.</li>
+        <li><strong>Captive Portal &amp; Hotspot:</strong> Branded guest splash pages, vouchers, RADIUS auth, and automated session watchdog.</li>
+        <li><strong>PPPoE &amp; RADIUS:</strong> PPPoE WAN client + PPPoE access concentrator server with RADIUS accounting.</li>
+        <li><strong>QoS, mDNS &amp; SNMP:</strong> Traffic shaping queues, cross-VLAN mDNS reflector, SNMP, and LLDP discovery.</li>
+      </ul>
+      <figure><img src="images/overview/08-network-services-and-captive-portal.png" alt="Slide 8 — Network Services &amp; Captive Portal" onclick="openLightbox(this)"><figcaption>Slide 8 — DHCP, DNSSEC, Captive Portal, PPPoE &amp; QoS</figcaption></figure>
+    </section>
+
+    <section class="card" id="ids">
+      <h2>09. Suricata IDS/IPS, CVE Advisories &amp; Threat Connectors</h2>
+      <ul>
+        <li><strong>Suricata IDS / IPS:</strong> Deep packet signature inspection detecting exploits, scans, and lateral movement.</li>
+        <li><strong>Connector Platform:</strong> Built-in manifests for <code>abuse.ch</code> Feodo C2, Spamhaus DROP/EDROP, and OISD DNSBL.</li>
+        <li><strong>Atomic Kernel Sync:</strong> 6-hour systemd timer updates <code>nftables</code> sets and Unbound DNSBL with zero packet drops.</li>
+        <li><strong>CVE &amp; Audit Visibility:</strong> Security advisories, sync history, and full admin audit logs.</li>
+      </ul>
+      <figure><img src="images/overview/09-ids-threat-intel-and-connectors.png" alt="Slide 9 — IDS &amp; Threat Connectors" onclick="openLightbox(this)"><figcaption>Slide 9 — Suricata IDS/IPS &amp; Threat-Intel Connectors</figcaption></figure>
+    </section>
+
+    <section class="card" id="ha">
+      <h2>10. High Availability (VRRP, Conntrackd &amp; Sync-to-Peer)</h2>
+      <ul>
+        <li><strong>VRRP Virtual IPs:</strong> <code>keepalived</code> floats WAN/LAN Virtual IPs across Primary and Standby appliances.</li>
+        <li><strong>Stateful Failover:</strong> <code>conntrackd</code> replicates live session states so active VPNs and calls survive failover.</li>
+        <li><strong>Encrypted Sync-to-Peer:</strong> Replicates rules, NAT, objects, VIPs, DNS, and admins over an encrypted, HMAC-signed, replay-protected link.</li>
+      </ul>
+      <figure><img src="images/overview/10-high-availability-and-clustering.png" alt="Slide 10 — High Availability" onclick="openLightbox(this)"><figcaption>Slide 10 — High Availability &amp; Clustering</figcaption></figure>
+    </section>
+
+    <section class="card" id="ops">
+      <h2>11. Enterprise Operations, Observability &amp; <code>microctl</code></h2>
+      <ul>
+        <li><strong>Live Hardware Faceplate:</strong> Interactive RJ45/SFP port LEDs, live traffic charts, and Platform &amp; Fleet Posture card.</li>
+        <li><strong>Diagnostic Toolkit:</strong> Web UI &amp; CLI ping, mtr, tcpdump, DNS/TLS probes, conntrack viewer, and Sanitized Support Bundles.</li>
+        <li><strong>Observability Ready:</strong> Prometheus <code>/metrics</code>, <code>/healthz</code> readiness probe, opt-in HTTPS GUI (8443), and encrypted scheduled backups.</li>
+        <li><strong>Web Terminal &amp; CLI:</strong> Browser terminal (<code>micron-terminald</code>) plus <code>microctl</code> (<code>doctor</code>, <code>diag</code>, <code>slot</code>, <code>ota</code>, <code>central</code>, <code>support-bundle</code>).</li>
+      </ul>
+      <figure><img src="images/overview/11-operations-observability-and-cli.png" alt="Slide 11 — Operations &amp; Observability" onclick="openLightbox(this)"><figcaption>Slide 11 — Operations, Observability &amp; microctl CLI</figcaption></figure>
+    </section>
+
+    <section class="card" id="central">
+      <h2>12. Micron Central Multi-Branch Fleet &amp; Signed Plugins</h2>
+      <ul>
+        <li><strong>Micron Central Agent:</strong> Opt-in heartbeats (version, boot slot, rule counts) to <a href="https://os.microninfo.com/" target="_blank" rel="noopener">os.microninfo.com</a>.</li>
+        <li><strong>Two-Way Job Runner:</strong> Queue allowlisted remote actions (health check, backup, connector sync) from the Central Console.</li>
+        <li><strong>Global World Map &amp; Device Portal:</strong> Track deployments worldwide via GeoIP, manage registered appliances, and attach SLA tiers.</li>
+        <li><strong>Signed Plugin Manager:</strong> Extend appliances cleanly with cryptographically verified plugins (e.g. LightSquid).</li>
+      </ul>
+      <figure><img src="images/overview/12-micron-central-and-plugins.png" alt="Slide 12 — Micron Central &amp; Plugins" onclick="openLightbox(this)"><figcaption>Slide 12 — Micron Central Fleet Controller &amp; Plugins</figcaption></figure>
+    </section>
+
+    <section class="card" id="installer">
+      <h2>13. Graphical GUI, CLI &amp; Zero-Touch Kickstart Installer</h2>
+      <ul>
+        <li><strong>8-Option Boot Menu:</strong> UEFI &amp; BIOS menu with Graphical GUI, CLI, Safe Graphics, Serial 115200, and Slot Recovery.</li>
+        <li><strong>8-Step Graphical Wizard:</strong> Hardware pre-flight, Blink NIC LED, WAN/LAN/OPT CIDR setup, SMART health, strong password generator, and Review &amp; Edit jumps.</li>
+        <li><strong>Zero-Touch Kickstart:</strong> Export <code>micron-kickstart.cfg</code> directly from the GUI Review step and deploy via <code>OEMDRV</code>/<code>MICRON_KS</code> USB or PXE/HTTP URL.</li>
+      </ul>
+      <figure><img src="images/overview/13-graphical-and-kickstart-installer.png" alt="Slide 13 — Graphical &amp; Kickstart Installer" onclick="openLightbox(this)"><figcaption>Slide 13 — Graphical GUI, CLI &amp; Kickstart Installer</figcaption></figure>
+    </section>
+
+    <section class="card" id="start">
+      <h2>14. Get Started with Micron OS</h2>
+      <p>Every core feature in Micron OS Community Edition is free forever under Apache 2.0, with optional Pro &amp; LTS support plans when your organization needs guaranteed SLAs.</p>
+      <ul>
+        <li><strong>Download ISO:</strong> <a href="https://os.microninfo.com/" target="_blank" rel="noopener">https://os.microninfo.com/</a></li>
+        <li><strong>GitHub Source:</strong> <a href="https://github.com/prashantarbat/micronos" target="_blank" rel="noopener">https://github.com/prashantarbat/micronos</a></li>
+        <li><strong>Installation Guide:</strong> <a href="install.html">docs/install.html</a></li>
+        <li><strong>Contact:</strong> <a href="mailto:info@microninfo.com">info@microninfo.com</a> · <a href="mailto:sales@microninfo.com">sales@microninfo.com</a> · <a href="mailto:support@microninfo.com">support@microninfo.com</a></li>
+      </ul>
+      <figure><img src="images/overview/14-get-started-outro.png" alt="Slide 14 — Get Started" onclick="openLightbox(this)"><figcaption>Slide 14 — Get Started with Micron OS Today</figcaption></figure>
+    </section>
+  </main>
+</div>
+
+<div class="lightbox" id="lightbox" onclick="this.classList.remove('open')">
+  <img id="lightboxImg" src="" alt="">
+</div>
+<script>
+function openLightbox(img){document.getElementById('lightboxImg').src=img.src;document.getElementById('lightbox').classList.add('open');}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.getElementById('lightbox').classList.remove('open');});
+</script>
+</body>
+</html>
